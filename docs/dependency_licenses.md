@@ -1,6 +1,6 @@
 # Dependency Licenses
 
-Generated at: 2026-07-03 20:21:15
+Generated at: 2026-07-03 20:45:31
 
 Scope: current Python validation environment for this Streamlit portfolio.
 
@@ -92,6 +92,9 @@ Scope: current Python validation environment for this Streamlit portfolio.
 | sortedcontainers            | 2.4.0       | Apache Software License                                 | http://www.grantjenks.com/docs/sortedcontainers/                     | Sorted Containers -- Sorted List, Sorted Dict, Sorted Set                                                                                                                   |
 | stevedore                   | 5.9.0       | Apache-2.0                                              | https://docs.openstack.org/stevedore                                 | Manage dynamic plugins for Python applications                                                                                                                              |
 | streamlit                   | 1.54.0      | Apache-2.0                                              | https://streamlit.io                                                 | A faster way to build and share data apps                                                                                                                                   |
+| streamlit-extras            | 1.6.0       | Apache-2.0                                              | https://github.com/arnaudmiribel/streamlit-extras                    | A community-driven collection of useful Streamlit components and utilities that extend Streamlit's functionality.                                                           |
+| streamlit-option-menu       | 0.4.0       | UNKNOWN                                                 | https://github.com/victoryhb/streamlit-option-menu                   | streamlit-option-menu is a simple Streamlit component that allows users to select a single item from a list of options in a menu.                                           |
+| streamlit-shadcn-ui         | 0.1.19      | MIT License                                             | https://github.com/ObservedObserver/streamlit-shadcn-ui              | Using shadcn components in Streamlit                                                                                                                                        |
 | tabulate                    | 0.10.0      | MIT                                                     | https://github.com/astanin/python-tabulate                           | Pretty-print tabular data                                                                                                                                                   |
 | tenacity                    | 9.1.4       | Apache Software License                                 | https://github.com/jd/tenacity                                       | Retry code until it succeeds                                                                                                                                                |
 | toml                        | 0.10.2      | MIT License                                             | https://github.com/uiri/toml                                         | Python Library for Tom's Obvious, Minimal Language                                                                                                                          |

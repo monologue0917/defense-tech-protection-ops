@@ -29,6 +29,8 @@ dependency transparency, and Mock-data governance.
 | python-dateutil | A | Yes | Improves date parsing compatibility. | Low. | Helps monthly windows and due-date checks. | `pip install -r requirements.txt` | N/A |
 | tabulate | A | Yes | Enables Markdown tables from pandas. | Low. | Supports readable report generation. | `pip install -r requirements.txt` | N/A |
 | pydantic | A | Yes | Supports typed schema validation later. | Low if lightweight. | Strengthens data-quality story. | `pip install -r requirements.txt` | N/A |
+| streamlit-option-menu | A | Yes | Provides a more polished Streamlit navigation component for UI v2. | Low; still Streamlit-native. | Helps reduce the default Streamlit sidebar feel. | `pip install -r requirements.txt` | N/A |
+| streamlit-shadcn-ui | A | Yes | Provides experimental shadcn-style Streamlit components for UI v2 evaluation. | Medium; use selectively and keep fallback CSS/components. | Helps test more polished cards, buttons, badges, and tabs without React conversion. | `pip install -r requirements.txt` | N/A |
 | ruff | B | Yes | Fast linting and formatting checks. | Low. | Shows code-quality discipline. | `python -m ruff check src tests scripts` | N/A |
 | pytest | B | Yes | Verifies rules and data-loading behavior. | Low. | Proves detection logic is testable. | `python -m pytest -q` | N/A |
 | pytest-cov | B | Yes | Enables coverage checks as tests grow. | Low. | Useful for final portfolio polish. | `pip install -r requirements-dev.txt` | N/A |
@@ -47,7 +49,7 @@ dependency transparency, and Mock-data governance.
 | mkdocs-material | E | No | Can publish polished documentation. | Medium dependency and content-maintenance overhead. | Useful for final GitHub Pages style docs. | N/A | Deferred until docs stabilize. |
 | playwright | E | No | Can automate screenshots and UI smoke tests. | Medium browser install overhead. | Useful after UI polish. | N/A | Deferred because UI redesign has not started. |
 | semgrep | E | No | Powerful static security analysis. | Medium rule noise and setup cost. | Useful later for stronger code review signal. | N/A | Deferred; bandit is lighter and enough now. |
-| streamlit-extras | E | No | Adds convenience UI widgets. | Medium UI drift risk. | Could help later polish. | N/A | Deferred because UI redesign is explicitly not in this step. |
+| streamlit-extras | A | Transitive | Installed only as an indirect dependency of `streamlit-shadcn-ui`. | Medium UI drift risk if imported broadly. | Available for UI v2 only if a component is clearly useful. | Installed through `streamlit-shadcn-ui` | Do not import directly unless later justified. |
 | streamlit-aggrid | E | No | Interactive grid tables. | Medium extra frontend dependency and behavior changes. | Useful later for data-heavy tables. | N/A | Deferred because page behavior must not change yet. |
 | GitHub Actions | E | No | CI can run checks automatically. | Low but requires repository workflow decisions. | Good final repository polish. | N/A | Deferred until local gates are stable. |
 | Mermaid | E | No package | Markdown diagram syntax for docs. | Low if renderer supports it. | Useful for architecture/process diagrams. | N/A | Deferred as documentation syntax, not a Python dependency. |

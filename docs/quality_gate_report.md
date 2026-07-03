@@ -6,7 +6,7 @@ Last updated: 2026-07-03
 
 | Area | Status | Notes |
 |---|---|---|
-| Runtime dependencies | Passed | Installed and validated in a normal local Python 3.12.8 `.venv`. `streamlit` was upgraded to `1.54.0` and `pillow` was pinned to `12.2.0` to clear dependency advisories. |
+| Runtime dependencies | Passed | Installed and validated in a normal local Python 3.12.8 `.venv`. UI v2 prep added `streamlit-option-menu==0.4.0` and `streamlit-shadcn-ui==0.1.19`; `pillow` remains pinned to `12.2.0`. |
 | Development dependencies | Passed | `ruff`, `pytest`, `pytest-cov`, `pre-commit`, `bandit`, `pip-audit`, `detect-secrets`, `pip-licenses`, and `cyclonedx-bom` are available in the local validation runtime. |
 | Optional quality tools | Passed | `bandit`, `detect-secrets`, and `pip-audit` passed in the normal `.venv`; `pip-audit` reported no known vulnerabilities. |
 
@@ -30,26 +30,25 @@ Last updated: 2026-07-03
 | ruff format | Passed | `ruff format --check src tests scripts` reported all checked files already formatted. |
 | bandit scan | Passed | `python scripts/security_scan.py` reported no bandit findings. |
 | detect-secrets scan | Passed | `python scripts/security_scan.py` reported no potential secrets in scoped source/config files. |
-| pip-audit advisory scan | Passed | Run from the normal `.venv`; reported no known vulnerabilities. |
+| pip-audit advisory scan | Passed | Run from the normal `.venv` with OSV vulnerability service; reported no known vulnerabilities. |
 | dependency license report | Passed | `docs/dependency_licenses.md` generated with `pip-licenses`. |
 | CycloneDX SBOM | Passed | `sbom/cyclonedx.json` generated with `cyclonedx-bom`. |
 
 ## Known Limitations
 
-- `pip-audit` has passed from the normal `.venv`; the earlier embedded portable Python limitation is no longer the active release check.
+- `pip-audit` has passed from the normal `.venv` using OSV. The PyPI advisory backend may fail on restricted networks with SSL interception, so `scripts/security_scan.py` uses OSV for local repeatability.
 - `bandit` can produce false positives for local validation scripts, so it remains optional in the unified checker.
 - `detect-secrets` is scoped to source/config files to avoid noisy generated folders and UI reference exports.
 - Dependency reports reflect the current Python validation environment.
 - Streamlit health checks confirm that the server responds. All 8 Streamlit pages passed AppTest rendering with zero page exceptions.
-- The final UI polish and interview packaging pass is complete; optional PDF packaging remains a future enhancement.
+- The stable v1.0 RC release is already backed up on GitHub. The current `ui-v2-prep` branch prepares optional UI redesign tooling and references.
 - Real-world tools such as Destiny ECM, DLP, DRM, EDR/EPP, MDM, NAC, and network exchange systems are documented as references only and are not installed.
 
 ## Next Recommended Step
 
-The Job-Ready Portfolio v1.0 target is complete in the local workspace.
-Remaining useful next steps are user-side publication tasks:
+Continue with UI v2 on the `ui-v2-prep` branch:
 
-- initialize or connect a Git repository,
-- commit the final files,
-- upload the repository to GitHub,
-- optionally create a short PDF portfolio or 2-minute demo video from the screenshots and demo script.
+- keep the stable `main` branch as the release candidate,
+- use `DESIGN.md` and `docs/design_references/` as taste references,
+- redesign Streamlit styling and shared UI components first,
+- then regenerate screenshots and merge only after validation passes.

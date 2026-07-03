@@ -3038,6 +3038,77 @@
       "version": "1.54.0"
     },
     {
+      "bom-ref": "streamlit-extras==1.6.0",
+      "description": "A community-driven collection of useful Streamlit components and utilities that extend Streamlit's functionality.",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Bug Tracker",
+          "type": "issue-tracker",
+          "url": "https://github.com/arnaudmiribel/streamlit-extras/issues"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://github.com/arnaudmiribel/streamlit-extras"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "streamlit-extras",
+      "purl": "pkg:pypi/streamlit-extras@1.6.0",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "streamlit-option-menu==0.4.0",
+      "description": "streamlit-option-menu is a simple Streamlit component that allows users to select a single item from a list of options in a menu.",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata: Home-page",
+          "type": "website",
+          "url": "https://github.com/victoryhb/streamlit-option-menu"
+        }
+      ],
+      "name": "streamlit-option-menu",
+      "purl": "pkg:pypi/streamlit-option-menu@0.4.0",
+      "type": "library",
+      "version": "0.4.0"
+    },
+    {
+      "bom-ref": "streamlit-shadcn-ui==0.1.19",
+      "description": "Using shadcn components in Streamlit",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: repository",
+          "type": "vcs",
+          "url": "https://github.com/ObservedObserver/streamlit-shadcn-ui"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: homepage",
+          "type": "website",
+          "url": "https://github.com/ObservedObserver/streamlit-shadcn-ui"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "streamlit-shadcn-ui",
+      "purl": "pkg:pypi/streamlit-shadcn-ui@0.1.19",
+      "type": "library",
+      "version": "0.1.19"
+    },
+    {
       "bom-ref": "tabulate==0.10.0",
       "description": "Pretty-print tabular data",
       "externalReferences": [
@@ -4063,6 +4134,8 @@
         "plotly==6.1.2",
         "pydantic==2.13.4",
         "python-dateutil==2.9.0.post0",
+        "streamlit-option-menu==0.4.0",
+        "streamlit-shadcn-ui==0.1.19",
         "streamlit==1.54.0",
         "tabulate==0.10.0"
       ],
@@ -4085,6 +4158,26 @@
     },
     {
       "ref": "stevedore==5.9.0"
+    },
+    {
+      "dependsOn": [
+        "plotly==6.1.2",
+        "streamlit==1.54.0"
+      ],
+      "ref": "streamlit-extras==1.6.0"
+    },
+    {
+      "dependsOn": [
+        "streamlit==1.54.0"
+      ],
+      "ref": "streamlit-option-menu==0.4.0"
+    },
+    {
+      "dependsOn": [
+        "streamlit-extras==1.6.0",
+        "streamlit==1.54.0"
+      ],
+      "ref": "streamlit-shadcn-ui==0.1.19"
     },
     {
       "dependsOn": [

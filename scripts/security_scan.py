@@ -91,7 +91,14 @@ def run_pip_audit() -> ScanResult:
         print(message)
         return ScanResult("pip-audit", "skipped", blocking=False, details=message)
 
-    command = [sys.executable, "-m", "pip_audit", "--skip-editable"]
+    command = [
+        sys.executable,
+        "-m",
+        "pip_audit",
+        "--skip-editable",
+        "--vulnerability-service",
+        "osv",
+    ]
     print(" ".join(command))
     completed = run_subprocess(command)
     if completed.returncode == 0:
