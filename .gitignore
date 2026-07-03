@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.egg-info/
+.coverage
+htmlcov/
+.DS_Store
+.streamlit/secrets.toml
+outputs/
+temp/
+*.log
+UI,UX 레퍼런스 그냥 레퍼런스임!!/

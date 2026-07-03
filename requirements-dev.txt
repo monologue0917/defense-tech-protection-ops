@@ -1,0 +1,9 @@
+ruff
+pytest
+pytest-cov
+pre-commit
+bandit
+pip-audit
+detect-secrets
+pip-licenses
+cyclonedx-bom
