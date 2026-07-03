@@ -56,3 +56,25 @@ Use branch:
 `ui-v2-prep`
 
 Keep `main` as the stable release candidate branch until the UI redesign is verified.
+
+## Step 1 Foundation Status
+
+Implemented on `ui-v2-prep`.
+
+Scope completed:
+
+- Added `.streamlit/config.toml` with a light enterprise dashboard theme.
+- Reworked `src/dtpoc/ui/styles.py` into the UI v2 global design system.
+- Reworked `src/dtpoc/ui/components.py` while preserving existing public helper names.
+- Added small future-safe helpers for badges, table captions, evidence panels, report panels, and action notes.
+- Did not change page layouts, CSV schemas, data loading, rule logic, or page names.
+
+Validation completed:
+
+- `python -m compileall src app.py pages`
+- `pytest -q`
+- `ruff check src tests scripts`
+- `ruff format --check src tests scripts`
+- `python scripts/check_all.py`
+- `python scripts/streamlit_health_check.py`
+- Streamlit AppTest render pass for Home and all 7 pages.
