@@ -25,16 +25,18 @@ from dtpoc.data.loader import load_media_inventory
 from dtpoc.domain.labels import MEDIA_REVIEW_LABELS, MEDIA_STATUS_LABELS, MEDIA_TYPE_LABELS
 from dtpoc.domain.rules import classify_media_status
 from dtpoc.ui.components import (
+    filter_panel,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
     render_page_footer_note,
     render_page_header,
     render_section_title,
+    render_sidebar_nav,
     render_status_badge,
+    render_table_caption,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "저장매체 관리"
 
@@ -66,12 +68,17 @@ def add_display_columns(df: pd.DataFrame) -> pd.DataFrame:
     today = date.today()
 
     if "media_status" in output.columns:
-        output["상태명"] = output["media_status"].map(MEDIA_STATUS_LABELS).fillna(output["media_status"])
+        output["상태명"] = (
+            output["media_status"].map(MEDIA_STATUS_LABELS).fillna(output["media_status"])
+        )
 
     if "media_type" in output.columns:
-        output["매체종류명"] = output["media_type"].map(MEDIA_TYPE_LABELS).fillna(output["media_type"])
+        output["매체종류명"] = (
+            output["media_type"].map(MEDIA_TYPE_LABELS).fillna(output["media_type"])
+        )
 
     if "due_date" in output.columns:
+
         def calc_days_overdue(value: object) -> int:
             if pd.isna(value) or value == "":
                 return 0
@@ -94,7 +101,10 @@ def add_display_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 def classify_review_status(row: pd.Series, today: date) -> str:
     rule_code = classify_media_status(row)
-    if rule_code == "ACTION_REQUIRED_OVERDUE" and str(row.get("media_status", "")).strip() == "OVERDUE":
+    if (
+        rule_code == "ACTION_REQUIRED_OVERDUE"
+        and str(row.get("media_status", "")).strip() == "OVERDUE"
+    ):
         return "회수 요청"
     return MEDIA_REVIEW_LABELS.get(rule_code, "확인 필요")
 
@@ -104,6 +114,7 @@ def render_header() -> None:
         "저장매체 관리",
         "USB, 보안 USB, 외장하드, 노트북 저장장치의 발급·회수·미회수 상태를 점검합니다.",
         icon="MEDIA",
+        meta=["Inventory control", "Return tracking", "Mock ledger"],
     )
     render_mock_data_notice()
 
@@ -123,14 +134,26 @@ def render_metrics(df: pd.DataFrame) -> None:
     returned = int((df["media_status"] == "RETURNED").sum()) if "media_status" in df.columns else 0
     overdue = int((df["media_status"] == "OVERDUE").sum()) if "media_status" in df.columns else 0
     lost = int((df["media_status"] == "LOST_REPORTED").sum()) if "media_status" in df.columns else 0
-    in_storage = int((df["media_status"] == "IN_STORAGE").sum()) if "media_status" in df.columns else 0
+    in_storage = (
+        int((df["media_status"] == "IN_STORAGE").sum()) if "media_status" in df.columns else 0
+    )
 
     action_required = overdue + lost
     render_kpi_grid(
         [
-            {"label": "전체 저장매체", "value": total, "helper": "Mock inventory rows", "tone": "neutral"},
+            {
+                "label": "전체 저장매체",
+                "value": total,
+                "helper": "Mock inventory rows",
+                "tone": "neutral",
+            },
             {"label": "발급 중", "value": issued, "helper": "현재 사용 중", "tone": "warning"},
-            {"label": "회수 완료", "value": returned, "helper": "이력 관리 완료", "tone": "success"},
+            {
+                "label": "회수 완료",
+                "value": returned,
+                "helper": "이력 관리 완료",
+                "tone": "success",
+            },
             {
                 "label": "회수예정일 초과",
                 "value": overdue,
@@ -143,14 +166,24 @@ def render_metrics(df: pd.DataFrame) -> None:
                 "helper": "즉시 조치 필요",
                 "tone": "danger" if lost else "success",
             },
-            {"label": "보관 중", "value": in_storage, "helper": "발급 가능 재고", "tone": "neutral"},
+            {
+                "label": "보관 중",
+                "value": in_storage,
+                "helper": "발급 가능 재고",
+                "tone": "neutral",
+            },
             {
                 "label": "조치 필요",
                 "value": action_required,
                 "helper": "초과 + 분실",
                 "tone": "danger" if action_required else "success",
             },
-            {"label": "발급/초과 합계", "value": issued + overdue, "helper": "사용 중 추적 대상", "tone": "warning"},
+            {
+                "label": "발급/초과 합계",
+                "value": issued + overdue,
+                "helper": "사용 중 추적 대상",
+                "tone": "warning",
+            },
         ]
     )
     render_info_panel(
@@ -161,42 +194,57 @@ def render_metrics(df: pd.DataFrame) -> None:
 
 
 def render_filters(df: pd.DataFrame) -> pd.DataFrame:
-    render_section_title("2. 필터", "매체 종류, 상태, 부서, 키워드로 관리대장을 좁혀봅니다.")
-
     if df.empty:
         return df
 
-    col1, col2, col3 = st.columns(3)
+    with filter_panel("2. 필터", "매체 종류, 상태, 부서, 키워드로 관리대장을 좁혀봅니다."):
+        col1, col2, col3 = st.columns(3)
 
-    with col1:
-        media_type_options = sorted(df["media_type"].dropna().astype(str).unique().tolist()) if "media_type" in df.columns else []
-        selected_media_types = st.multiselect(
-            "매체 종류",
-            options=media_type_options,
-            default=media_type_options,
-            format_func=lambda value: MEDIA_TYPE_LABELS.get(value, value),
-        )
+        with col1:
+            media_type_options = (
+                sorted(df["media_type"].dropna().astype(str).unique().tolist())
+                if "media_type" in df.columns
+                else []
+            )
+            selected_media_types = st.multiselect(
+                "매체 종류",
+                options=media_type_options,
+                default=media_type_options,
+                format_func=lambda value: MEDIA_TYPE_LABELS.get(value, value),
+            )
 
-    with col2:
-        status_options = sorted(df["media_status"].dropna().astype(str).unique().tolist()) if "media_status" in df.columns else []
-        selected_statuses = st.multiselect(
-            "상태",
-            options=status_options,
-            default=status_options,
-            format_func=lambda value: MEDIA_STATUS_LABELS.get(value, value),
-        )
+        with col2:
+            status_options = (
+                sorted(df["media_status"].dropna().astype(str).unique().tolist())
+                if "media_status" in df.columns
+                else []
+            )
+            selected_statuses = st.multiselect(
+                "상태",
+                options=status_options,
+                default=status_options,
+                format_func=lambda value: MEDIA_STATUS_LABELS.get(value, value),
+            )
 
-    with col3:
-        department_options = sorted(
-            [v for v in df.get("department_name", pd.Series(dtype=str)).dropna().astype(str).unique().tolist() if v.strip()]
-        )
-        selected_departments = st.multiselect(
-            "부서",
-            options=department_options,
-            default=department_options,
-        )
+        with col3:
+            department_options = sorted(
+                [
+                    v
+                    for v in df.get("department_name", pd.Series(dtype=str))
+                    .dropna()
+                    .astype(str)
+                    .unique()
+                    .tolist()
+                    if v.strip()
+                ]
+            )
+            selected_departments = st.multiselect(
+                "부서",
+                options=department_options,
+                default=department_options,
+            )
 
-    keyword = st.text_input("검색어", placeholder="관리번호, 사용자, 시리얼번호, 사용목적 검색")
+        keyword = st.text_input("검색어", placeholder="관리번호, 사용자, 시리얼번호, 사용목적 검색")
 
     filtered = df.copy()
 
@@ -223,9 +271,13 @@ def render_filters(df: pd.DataFrame) -> pd.DataFrame:
         ]
         existing_cols = [col for col in search_columns if col in filtered.columns]
         if existing_cols:
-            mask = filtered[existing_cols].astype(str).apply(
-                lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
-                axis=1,
+            mask = (
+                filtered[existing_cols]
+                .astype(str)
+                .apply(
+                    lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
+                    axis=1,
+                )
             )
             filtered = filtered[mask]
 
@@ -233,7 +285,9 @@ def render_filters(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def render_inventory_table(df: pd.DataFrame) -> None:
-    render_section_title("3. 저장매체 관리대장", "저장매체 발급·회수 이력과 점검 필요 상태를 확인합니다.")
+    render_section_title(
+        "3. 저장매체 관리대장", "저장매체 발급·회수 이력과 점검 필요 상태를 확인합니다."
+    )
 
     if df.empty:
         st.info("표시할 저장매체 데이터가 없습니다.")
@@ -271,6 +325,9 @@ def render_inventory_table(df: pd.DataFrame) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption(
+        "Media inventory ledger", "필터 결과 기준 저장매체 발급·회수 관리대장입니다."
+    )
     st.dataframe(
         display_df[existing],
         width="stretch",
@@ -287,7 +344,9 @@ def render_inventory_table(df: pd.DataFrame) -> None:
 
 
 def render_review_sections(df: pd.DataFrame) -> None:
-    render_section_title("4. 조치 필요 저장매체", "회수예정일 초과, 분실신고, 발급 중 매체를 분리해 확인합니다.")
+    render_section_title(
+        "4. 조치 필요 저장매체", "회수예정일 초과, 분실신고, 발급 중 매체를 분리해 확인합니다."
+    )
 
     if df.empty:
         st.info("저장매체 데이터가 없습니다.")
@@ -296,15 +355,27 @@ def render_review_sections(df: pd.DataFrame) -> None:
     tab1, tab2, tab3 = st.tabs(["회수예정일 초과", "분실 신고", "발급 중"])
 
     with tab1:
-        overdue_df = df[df["media_status"].fillna("") == "OVERDUE"] if "media_status" in df.columns else pd.DataFrame()
+        overdue_df = (
+            df[df["media_status"].fillna("") == "OVERDUE"]
+            if "media_status" in df.columns
+            else pd.DataFrame()
+        )
         render_small_table(overdue_df, "회수예정일 초과 매체가 없습니다.")
 
     with tab2:
-        lost_df = df[df["media_status"].fillna("") == "LOST_REPORTED"] if "media_status" in df.columns else pd.DataFrame()
+        lost_df = (
+            df[df["media_status"].fillna("") == "LOST_REPORTED"]
+            if "media_status" in df.columns
+            else pd.DataFrame()
+        )
         render_small_table(lost_df, "분실신고 매체가 없습니다.")
 
     with tab3:
-        issued_df = df[df["media_status"].fillna("") == "ISSUED"] if "media_status" in df.columns else pd.DataFrame()
+        issued_df = (
+            df[df["media_status"].fillna("") == "ISSUED"]
+            if "media_status" in df.columns
+            else pd.DataFrame()
+        )
         render_small_table(issued_df, "발급 중 매체가 없습니다.")
 
 
@@ -329,6 +400,7 @@ def render_small_table(df: pd.DataFrame, empty_message: str) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption("Media review queue", "선택한 조치 필요 조건에 해당하는 저장매체입니다.")
     st.dataframe(
         display_df[existing],
         width="stretch",
@@ -378,8 +450,7 @@ def render_charts(df: pd.DataFrame) -> None:
             st.info("부서별 집계 데이터가 없습니다.")
         else:
             summary = (
-                dept_df
-                .groupby(["department_name", "media_status"])
+                dept_df.groupby(["department_name", "media_status"])
                 .size()
                 .reset_index(name="count")
                 .pivot_table(
@@ -392,15 +463,17 @@ def render_charts(df: pd.DataFrame) -> None:
                 .reset_index()
             )
             summary = summary.rename(columns=MEDIA_STATUS_LABELS)
+            render_table_caption("Department inventory summary", "부서별 저장매체 상태 분포입니다.")
             st.dataframe(summary, width="stretch", hide_index=True)
 
 
 def render_mock_input_form() -> None:
-    render_section_title("6. 신규 저장매체 등록 Mock", "실제 CSV를 수정하지 않는 화면 시연용 입력폼입니다.")
+    render_section_title(
+        "6. 신규 저장매체 등록 Mock", "실제 CSV를 수정하지 않는 화면 시연용 입력폼입니다."
+    )
 
     st.caption(
-        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. "
-        "입력값은 화면에서만 확인합니다."
+        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. 입력값은 화면에서만 확인합니다."
     )
 
     with st.form("mock_media_form"):
@@ -450,6 +523,7 @@ def render_footer() -> None:
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_header()
 
     df = load_media_data()

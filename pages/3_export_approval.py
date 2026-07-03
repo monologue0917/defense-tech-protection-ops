@@ -29,15 +29,18 @@ from dtpoc.domain.labels import (
 )
 from dtpoc.domain.rules import classify_export_request
 from dtpoc.ui.components import (
+    filter_panel,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
     render_page_footer_note,
     render_page_header,
     render_section_title,
+    render_sidebar_nav,
+    render_table_caption,
+    render_workflow_steps,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "자료반출 신청·승인"
 
@@ -68,16 +71,28 @@ def add_display_columns(df: pd.DataFrame) -> pd.DataFrame:
     output = df.copy()
 
     if "export_channel" in output.columns:
-        output["반출수단명"] = output["export_channel"].map(CHANNEL_LABELS).fillna(output["export_channel"])
+        output["반출수단명"] = (
+            output["export_channel"].map(CHANNEL_LABELS).fillna(output["export_channel"])
+        )
 
     if "file_classification" in output.columns:
-        output["보안등급명"] = output["file_classification"].map(CLASSIFICATION_LABELS).fillna(output["file_classification"])
+        output["보안등급명"] = (
+            output["file_classification"]
+            .map(CLASSIFICATION_LABELS)
+            .fillna(output["file_classification"])
+        )
 
     if "approval_status" in output.columns:
-        output["승인상태명"] = output["approval_status"].map(APPROVAL_STATUS_LABELS).fillna(output["approval_status"])
+        output["승인상태명"] = (
+            output["approval_status"].map(APPROVAL_STATUS_LABELS).fillna(output["approval_status"])
+        )
 
     if "post_review_status" in output.columns:
-        output["사후점검명"] = output["post_review_status"].map(POST_REVIEW_LABELS).fillna(output["post_review_status"])
+        output["사후점검명"] = (
+            output["post_review_status"]
+            .map(POST_REVIEW_LABELS)
+            .fillna(output["post_review_status"])
+        )
 
     output["점검결과"] = output.apply(classify_export_row, axis=1)
 
@@ -93,6 +108,7 @@ def render_header() -> None:
         "자료반출 신청·승인 관리",
         "반출 신청, 승인번호, 반출수단, 보안등급, 사후점검 상태를 승인 워크플로우 관점에서 확인합니다.",
         icon="APPROVAL",
+        meta=["Export workflow", "Approval evidence", "Post-review tracking"],
     )
     render_mock_data_notice()
     return
@@ -111,29 +127,102 @@ def render_metrics(df: pd.DataFrame) -> None:
         "1. 자료반출 승인 현황",
         "승인 대기, 반출 완료, 사후점검 대기, 확인 필요 건을 한눈에 보는 요약 지표입니다.",
     )
+    render_workflow_steps(
+        [
+            {
+                "title": "신청",
+                "body": "반출자, 수신자, 파일, 목적을 기록합니다.",
+                "tone": "neutral",
+            },
+            {
+                "title": "검토",
+                "body": "보안등급, 수신처, 반출수단을 확인합니다.",
+                "tone": "warning",
+            },
+            {
+                "title": "승인번호",
+                "body": "승인 완료 건은 승인번호를 증빙으로 남깁니다.",
+                "tone": "success",
+            },
+            {
+                "title": "사후점검",
+                "body": "반출 완료 후 회수·삭제·조치 상태를 추적합니다.",
+                "tone": "report",
+            },
+        ],
+        columns=4,
+    )
 
     if df.empty:
         st.info("mock_export_requests.csv 파일이 없거나 비어 있습니다.")
         return
 
     total = len(df)
-    requested = int(df["approval_status"].isin(["REQUESTED", "UNDER_REVIEW"]).sum()) if "approval_status" in df.columns else 0
-    approved = int((df["approval_status"] == "APPROVED").sum()) if "approval_status" in df.columns else 0
-    exported = int((df["approval_status"] == "EXPORTED").sum()) if "approval_status" in df.columns else 0
-    post_completed = int((df["approval_status"] == "POST_REVIEW_COMPLETED").sum()) if "approval_status" in df.columns else 0
-    rejected = int((df["approval_status"] == "REJECTED").sum()) if "approval_status" in df.columns else 0
-    post_pending = int((df["post_review_status"] == "PENDING").sum()) if "post_review_status" in df.columns else 0
+    requested = (
+        int(df["approval_status"].isin(["REQUESTED", "UNDER_REVIEW"]).sum())
+        if "approval_status" in df.columns
+        else 0
+    )
+    approved = (
+        int((df["approval_status"] == "APPROVED").sum()) if "approval_status" in df.columns else 0
+    )
+    exported = (
+        int((df["approval_status"] == "EXPORTED").sum()) if "approval_status" in df.columns else 0
+    )
+    post_completed = (
+        int((df["approval_status"] == "POST_REVIEW_COMPLETED").sum())
+        if "approval_status" in df.columns
+        else 0
+    )
+    rejected = (
+        int((df["approval_status"] == "REJECTED").sum()) if "approval_status" in df.columns else 0
+    )
+    post_pending = (
+        int((df["post_review_status"] == "PENDING").sum())
+        if "post_review_status" in df.columns
+        else 0
+    )
     review_required = int(df.apply(classify_export_request, axis=1).ne("NORMAL").sum())
 
     render_kpi_grid(
         [
-            {"label": "전체 신청", "value": total, "helper": "Mock export requests", "tone": "neutral"},
-            {"label": "신청/검토 중", "value": requested, "helper": "승인 전 검토 대상", "tone": "warning"},
+            {
+                "label": "전체 신청",
+                "value": total,
+                "helper": "Mock export requests",
+                "tone": "neutral",
+            },
+            {
+                "label": "신청/검토 중",
+                "value": requested,
+                "helper": "승인 전 검토 대상",
+                "tone": "warning",
+            },
             {"label": "승인", "value": approved, "helper": "승인번호 확인 대상", "tone": "success"},
-            {"label": "반려", "value": rejected, "helper": "정책상 불가 또는 보완 필요", "tone": "danger"},
-            {"label": "반출 완료", "value": exported, "helper": "반출 이력 관리 대상", "tone": "neutral"},
-            {"label": "사후점검 완료", "value": post_completed, "helper": "증빙 정리 완료", "tone": "success"},
-            {"label": "사후점검 대기", "value": post_pending, "helper": "반출 이후 추적 필요", "tone": "warning"},
+            {
+                "label": "반려",
+                "value": rejected,
+                "helper": "정책상 불가 또는 보완 필요",
+                "tone": "danger",
+            },
+            {
+                "label": "반출 완료",
+                "value": exported,
+                "helper": "반출 이력 관리 대상",
+                "tone": "neutral",
+            },
+            {
+                "label": "사후점검 완료",
+                "value": post_completed,
+                "helper": "증빙 정리 완료",
+                "tone": "success",
+            },
+            {
+                "label": "사후점검 대기",
+                "value": post_pending,
+                "helper": "반출 이후 추적 필요",
+                "tone": "warning",
+            },
             {
                 "label": "확인 필요",
                 "value": review_required,
@@ -156,15 +245,35 @@ def render_metrics(df: pd.DataFrame) -> None:
         return
 
     total = len(df)
-    requested = int(df["approval_status"].isin(["REQUESTED", "UNDER_REVIEW"]).sum()) if "approval_status" in df.columns else 0
-    approved = int((df["approval_status"] == "APPROVED").sum()) if "approval_status" in df.columns else 0
-    exported = int((df["approval_status"] == "EXPORTED").sum()) if "approval_status" in df.columns else 0
-    post_completed = int((df["approval_status"] == "POST_REVIEW_COMPLETED").sum()) if "approval_status" in df.columns else 0
-    rejected = int((df["approval_status"] == "REJECTED").sum()) if "approval_status" in df.columns else 0
-    post_pending = int((df["post_review_status"] == "PENDING").sum()) if "post_review_status" in df.columns else 0
+    requested = (
+        int(df["approval_status"].isin(["REQUESTED", "UNDER_REVIEW"]).sum())
+        if "approval_status" in df.columns
+        else 0
+    )
+    approved = (
+        int((df["approval_status"] == "APPROVED").sum()) if "approval_status" in df.columns else 0
+    )
+    exported = (
+        int((df["approval_status"] == "EXPORTED").sum()) if "approval_status" in df.columns else 0
+    )
+    post_completed = (
+        int((df["approval_status"] == "POST_REVIEW_COMPLETED").sum())
+        if "approval_status" in df.columns
+        else 0
+    )
+    rejected = (
+        int((df["approval_status"] == "REJECTED").sum()) if "approval_status" in df.columns else 0
+    )
+    post_pending = (
+        int((df["post_review_status"] == "PENDING").sum())
+        if "post_review_status" in df.columns
+        else 0
+    )
 
     display_df = add_display_columns(df)
-    review_required = int((display_df["점검결과"] != "정상").sum()) if "점검결과" in display_df.columns else 0
+    review_required = (
+        int((display_df["점검결과"] != "정상").sum()) if "점검결과" in display_df.columns else 0
+    )
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("전체 신청", total)
@@ -180,50 +289,73 @@ def render_metrics(df: pd.DataFrame) -> None:
 
 
 def render_filters(df: pd.DataFrame) -> pd.DataFrame:
-    st.markdown("## 2. 필터")
-
     if df.empty:
         return df
 
-    col1, col2, col3 = st.columns(3)
+    with filter_panel(
+        "2. 필터", "반출수단, 보안등급, 승인상태, 부서, 검색어로 승인대장을 좁혀봅니다."
+    ):
+        col1, col2, col3 = st.columns(3)
 
-    with col1:
-        channel_options = sorted(df["export_channel"].dropna().astype(str).unique().tolist()) if "export_channel" in df.columns else []
-        selected_channels = st.multiselect(
-            "반출수단",
-            options=channel_options,
-            default=channel_options,
-            format_func=lambda value: CHANNEL_LABELS.get(value, value),
+        with col1:
+            channel_options = (
+                sorted(df["export_channel"].dropna().astype(str).unique().tolist())
+                if "export_channel" in df.columns
+                else []
+            )
+            selected_channels = st.multiselect(
+                "반출수단",
+                options=channel_options,
+                default=channel_options,
+                format_func=lambda value: CHANNEL_LABELS.get(value, value),
+            )
+
+        with col2:
+            class_options = (
+                sorted(df["file_classification"].dropna().astype(str).unique().tolist())
+                if "file_classification" in df.columns
+                else []
+            )
+            selected_classes = st.multiselect(
+                "보안등급",
+                options=class_options,
+                default=class_options,
+                format_func=lambda value: CLASSIFICATION_LABELS.get(value, value),
+            )
+
+        with col3:
+            status_options = (
+                sorted(df["approval_status"].dropna().astype(str).unique().tolist())
+                if "approval_status" in df.columns
+                else []
+            )
+            selected_statuses = st.multiselect(
+                "승인상태",
+                options=status_options,
+                default=status_options,
+                format_func=lambda value: APPROVAL_STATUS_LABELS.get(value, value),
+            )
+
+        department_options = sorted(
+            [
+                v
+                for v in df.get("department_name", pd.Series(dtype=str))
+                .dropna()
+                .astype(str)
+                .unique()
+                .tolist()
+                if v.strip()
+            ]
+        )
+        selected_departments = st.multiselect(
+            "부서",
+            options=department_options,
+            default=department_options,
         )
 
-    with col2:
-        class_options = sorted(df["file_classification"].dropna().astype(str).unique().tolist()) if "file_classification" in df.columns else []
-        selected_classes = st.multiselect(
-            "보안등급",
-            options=class_options,
-            default=class_options,
-            format_func=lambda value: CLASSIFICATION_LABELS.get(value, value),
+        keyword = st.text_input(
+            "검색어", placeholder="신청번호, 신청자, 파일명, 수신자, 승인번호 검색"
         )
-
-    with col3:
-        status_options = sorted(df["approval_status"].dropna().astype(str).unique().tolist()) if "approval_status" in df.columns else []
-        selected_statuses = st.multiselect(
-            "승인상태",
-            options=status_options,
-            default=status_options,
-            format_func=lambda value: APPROVAL_STATUS_LABELS.get(value, value),
-        )
-
-    department_options = sorted(
-        [v for v in df.get("department_name", pd.Series(dtype=str)).dropna().astype(str).unique().tolist() if v.strip()]
-    )
-    selected_departments = st.multiselect(
-        "부서",
-        options=department_options,
-        default=department_options,
-    )
-
-    keyword = st.text_input("검색어", placeholder="신청번호, 신청자, 파일명, 수신자, 승인번호 검색")
 
     filtered = df.copy()
 
@@ -257,9 +389,13 @@ def render_filters(df: pd.DataFrame) -> pd.DataFrame:
         ]
         existing_cols = [col for col in search_columns if col in filtered.columns]
         if existing_cols:
-            mask = filtered[existing_cols].astype(str).apply(
-                lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
-                axis=1,
+            mask = (
+                filtered[existing_cols]
+                .astype(str)
+                .apply(
+                    lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
+                    axis=1,
+                )
             )
             filtered = filtered[mask]
 
@@ -267,7 +403,10 @@ def render_filters(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def render_export_table(df: pd.DataFrame) -> None:
-    st.markdown("## 3. 자료반출 신청·승인 대장")
+    render_section_title(
+        "3. 자료반출 신청·승인 대장",
+        "승인번호, 반출수단, 보안등급, 사후점검 상태를 함께 확인합니다.",
+    )
 
     if df.empty:
         st.info("표시할 자료반출 데이터가 없습니다.")
@@ -295,6 +434,7 @@ def render_export_table(df: pd.DataFrame) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption("Export approval ledger", "필터 결과 기준 자료반출 승인대장입니다.")
     st.dataframe(
         display_df[existing],
         width="stretch",
@@ -311,7 +451,10 @@ def render_export_table(df: pd.DataFrame) -> None:
 
 
 def render_review_sections(df: pd.DataFrame) -> None:
-    st.markdown("## 4. 확인 필요 자료반출")
+    render_section_title(
+        "4. 확인 필요 자료반출",
+        "승인번호 누락, 개인메일, 사후점검 미완료, 보안등급 자료를 분리합니다.",
+    )
 
     if df.empty:
         st.info("자료반출 데이터가 없습니다.")
@@ -368,11 +511,14 @@ def render_small_table(df: pd.DataFrame, empty_message: str) -> None:
     ]
     existing = [col for col in columns if col in df.columns]
 
+    render_table_caption("Review queue", "선택한 조건에 해당하는 확인 필요 자료반출입니다.")
     st.dataframe(df[existing], width="stretch", hide_index=True)
 
 
 def render_charts(df: pd.DataFrame) -> None:
-    st.markdown("## 5. 자료반출 집계")
+    render_section_title(
+        "5. 자료반출 집계", "반출수단, 보안등급, 승인상태, 점검결과 기준으로 현황을 봅니다."
+    )
 
     if df.empty:
         st.info("집계할 자료반출 데이터가 없습니다.")
@@ -414,11 +560,12 @@ def render_charts(df: pd.DataFrame) -> None:
 
 
 def render_mock_approval_form() -> None:
-    st.markdown("## 6. 신규 자료반출 신청 Mock")
+    render_section_title(
+        "6. 신규 자료반출 신청 Mock", "실제 CSV를 수정하지 않는 화면 시연용 입력폼입니다."
+    )
 
     st.caption(
-        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. "
-        "입력값은 화면에서만 확인합니다."
+        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. 입력값은 화면에서만 확인합니다."
     )
 
     with st.form("mock_export_form"):
@@ -457,7 +604,11 @@ def render_mock_approval_form() -> None:
         submitted = st.form_submit_button("신청 등록 시연")
 
     if submitted:
-        approval_id = "APR-2026-NEW" if approval_status in {"APPROVED", "EXPORTED", "POST_REVIEW_COMPLETED"} else ""
+        approval_id = (
+            "APR-2026-NEW"
+            if approval_status in {"APPROVED", "EXPORTED", "POST_REVIEW_COMPLETED"}
+            else ""
+        )
         st.success("Mock 자료반출 신청 입력값이 생성되었습니다. 실제 파일에는 저장하지 않았습니다.")
         st.json(
             {
@@ -476,7 +627,9 @@ def render_mock_approval_form() -> None:
 
 
 def render_policy_notes() -> None:
-    st.markdown("## 7. 승인정책 예시")
+    render_section_title(
+        "7. 승인정책 예시", "자료반출 확인 필요 항목을 분류하는 Mock 규칙 예시입니다."
+    )
     st.markdown(
         """
         ```text
@@ -511,6 +664,7 @@ def render_footer() -> None:
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_header()
 
     df = load_export_data()

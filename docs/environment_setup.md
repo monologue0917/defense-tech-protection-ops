@@ -69,6 +69,17 @@ Or directly:
 The script tries port 8501 first and then 8502. It starts Streamlit, checks for
 HTTP 200, and terminates the process.
 
+## UI Screenshot Capture
+
+```powershell
+.\.venv\Scripts\python.exe scripts\capture_screenshots.py
+```
+
+The script starts Streamlit if needed, opens local Chrome or Edge through the
+Chrome DevTools Protocol, and regenerates the 8 portfolio screenshots in
+`screenshots/`. It does not use Node/npm, Playwright, Docker, or real security
+tools.
+
 ## Python PATH Issues
 
 Check:

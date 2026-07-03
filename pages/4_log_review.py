@@ -32,6 +32,8 @@ from dtpoc.domain.labels import (
 )
 from dtpoc.domain.rules import classify_dlp_event, classify_drm_event
 from dtpoc.ui.components import (
+    filter_panel,
+    render_card_grid,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
@@ -39,10 +41,11 @@ from dtpoc.ui.components import (
     render_page_header,
     render_risk_badge,
     render_section_title,
+    render_sidebar_nav,
     render_status_badge,
+    render_table_caption,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "DLP/DRM 로그 점검"
 
@@ -100,6 +103,7 @@ def render_header() -> None:
         "DLP/DRM Mock 로그 점검",
         "승인번호, 반출수단, 보안등급, 조치상태를 기준으로 확인 필요 이벤트를 선별합니다.",
         icon="LOG",
+        meta=["DLP/DRM mock logs", "Approval cross-check", "Review queue"],
     )
     render_mock_data_notice()
     st.markdown(
@@ -127,8 +131,12 @@ def render_metrics(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, export_df: pd.Dat
     drm_total = len(drm_df) if not drm_df.empty else 0
     export_total = len(export_df) if not export_df.empty else 0
 
-    dlp_review = int(dlp_df.apply(classify_dlp_event, axis=1).ne("NORMAL").sum()) if not dlp_df.empty else 0
-    drm_review = int(drm_df.apply(classify_drm_event, axis=1).ne("NORMAL").sum()) if not drm_df.empty else 0
+    dlp_review = (
+        int(dlp_df.apply(classify_dlp_event, axis=1).ne("NORMAL").sum()) if not dlp_df.empty else 0
+    )
+    drm_review = (
+        int(drm_df.apply(classify_drm_event, axis=1).ne("NORMAL").sum()) if not drm_df.empty else 0
+    )
     dlp_action_done = (
         int((dlp_df["status"] == "ACTION_COMPLETED").sum())
         if not dlp_df.empty and "status" in dlp_df.columns
@@ -142,19 +150,54 @@ def render_metrics(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, export_df: pd.Dat
 
     render_kpi_grid(
         [
-            {"label": "DLP 이벤트", "value": dlp_total, "helper": "Mock DLP logs", "tone": "neutral"},
-            {"label": "DRM 이벤트", "value": drm_total, "helper": "Mock DRM logs", "tone": "neutral"},
-            {"label": "자료반출 신청", "value": export_total, "helper": "승인대장 대조 기준", "tone": "neutral"},
+            {
+                "label": "DLP 이벤트",
+                "value": dlp_total,
+                "helper": "Mock DLP logs",
+                "tone": "neutral",
+            },
+            {
+                "label": "DRM 이벤트",
+                "value": drm_total,
+                "helper": "Mock DRM logs",
+                "tone": "neutral",
+            },
+            {
+                "label": "자료반출 신청",
+                "value": export_total,
+                "helper": "승인대장 대조 기준",
+                "tone": "neutral",
+            },
             {
                 "label": "전체 확인 필요",
                 "value": dlp_review + drm_review,
                 "helper": "규칙 기반 점검 대상",
                 "tone": "danger" if dlp_review + drm_review else "success",
             },
-            {"label": "DLP 확인 필요", "value": dlp_review, "helper": "개인메일/USB/승인누락 등", "tone": "danger" if dlp_review else "success"},
-            {"label": "DRM 확인 필요", "value": drm_review, "helper": "DRM 해제/권한 변경 등", "tone": "danger" if drm_review else "success"},
-            {"label": "DLP 조치완료", "value": dlp_action_done, "helper": "조치 완료 로그", "tone": "success"},
-            {"label": "DRM 조치완료", "value": drm_action_done, "helper": "조치 완료 로그", "tone": "success"},
+            {
+                "label": "DLP 확인 필요",
+                "value": dlp_review,
+                "helper": "개인메일/USB/승인누락 등",
+                "tone": "danger" if dlp_review else "success",
+            },
+            {
+                "label": "DRM 확인 필요",
+                "value": drm_review,
+                "helper": "DRM 해제/권한 변경 등",
+                "tone": "danger" if drm_review else "success",
+            },
+            {
+                "label": "DLP 조치완료",
+                "value": dlp_action_done,
+                "helper": "조치 완료 로그",
+                "tone": "success",
+            },
+            {
+                "label": "DRM 조치완료",
+                "value": drm_action_done,
+                "helper": "조치 완료 로그",
+                "tone": "success",
+            },
         ]
     )
     render_info_panel(
@@ -211,39 +254,59 @@ def render_filters(df: pd.DataFrame, label_prefix: str) -> pd.DataFrame:
     if df.empty:
         return df
 
-    col1, col2, col3 = st.columns(3)
+    with filter_panel(
+        f"{label_prefix} 필터",
+        "부서, 행위, 조치상태, 검색어로 로그 범위를 좁혀 확인 필요 이벤트를 빠르게 찾습니다.",
+    ):
+        col1, col2, col3 = st.columns(3)
 
-    with col1:
-        department_options = sorted(
-            [v for v in df.get("department_name", pd.Series(dtype=str)).dropna().astype(str).unique().tolist() if v.strip()]
-        )
-        selected_departments = st.multiselect(
-            f"{label_prefix} 부서",
-            options=department_options,
-            default=department_options,
-        )
+        with col1:
+            department_options = sorted(
+                [
+                    v
+                    for v in df.get("department_name", pd.Series(dtype=str))
+                    .dropna()
+                    .astype(str)
+                    .unique()
+                    .tolist()
+                    if v.strip()
+                ]
+            )
+            selected_departments = st.multiselect(
+                f"{label_prefix} 부서",
+                options=department_options,
+                default=department_options,
+            )
 
-    with col2:
-        action_options = sorted(df["action"].dropna().astype(str).unique().tolist()) if "action" in df.columns else []
-        selected_actions = st.multiselect(
-            f"{label_prefix} 행위",
-            options=action_options,
-            default=action_options,
-        )
+        with col2:
+            action_options = (
+                sorted(df["action"].dropna().astype(str).unique().tolist())
+                if "action" in df.columns
+                else []
+            )
+            selected_actions = st.multiselect(
+                f"{label_prefix} 행위",
+                options=action_options,
+                default=action_options,
+            )
 
-    with col3:
-        status_options = sorted(df["status"].dropna().astype(str).unique().tolist()) if "status" in df.columns else []
-        selected_statuses = st.multiselect(
-            f"{label_prefix} 상태",
-            options=status_options,
-            default=status_options,
-            format_func=lambda value: STATUS_LABELS.get(value, value),
-        )
+        with col3:
+            status_options = (
+                sorted(df["status"].dropna().astype(str).unique().tolist())
+                if "status" in df.columns
+                else []
+            )
+            selected_statuses = st.multiselect(
+                f"{label_prefix} 상태",
+                options=status_options,
+                default=status_options,
+                format_func=lambda value: STATUS_LABELS.get(value, value),
+            )
 
-    keyword = st.text_input(
-        f"{label_prefix} 검색어",
-        placeholder="사용자, 파일명, 승인번호, 규칙ID 검색",
-    )
+        keyword = st.text_input(
+            f"{label_prefix} 검색어",
+            placeholder="사용자, 파일명, 승인번호, 규칙ID 검색",
+        )
 
     filtered = df.copy()
 
@@ -274,9 +337,13 @@ def render_filters(df: pd.DataFrame, label_prefix: str) -> pd.DataFrame:
         ]
         existing_cols = [col for col in search_columns if col in filtered.columns]
         if existing_cols:
-            mask = filtered[existing_cols].astype(str).apply(
-                lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
-                axis=1,
+            mask = (
+                filtered[existing_cols]
+                .astype(str)
+                .apply(
+                    lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
+                    axis=1,
+                )
             )
             filtered = filtered[mask]
 
@@ -284,7 +351,9 @@ def render_filters(df: pd.DataFrame, label_prefix: str) -> pd.DataFrame:
 
 
 def render_dlp_table(df: pd.DataFrame) -> None:
-    st.markdown("### DLP Mock 로그")
+    render_section_title(
+        "DLP Mock 로그", "외부전송, USB 쓰기, 개인메일 수신자, 승인번호 누락 신호를 확인합니다."
+    )
 
     if df.empty:
         st.info("DLP 로그 데이터가 없습니다.")
@@ -309,6 +378,9 @@ def render_dlp_table(df: pd.DataFrame) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption(
+        "DLP filtered logs", "필터 결과에 표시된 DLP Mock 이벤트와 규칙 기반 점검결과입니다."
+    )
     st.dataframe(display_df[existing], width="stretch", hide_index=True)
 
     st.download_button(
@@ -320,7 +392,9 @@ def render_dlp_table(df: pd.DataFrame) -> None:
 
 
 def render_drm_table(df: pd.DataFrame) -> None:
-    st.markdown("### DRM Mock 로그")
+    render_section_title(
+        "DRM Mock 로그", "DRM 해제, 권한 변경, 출력권한, 승인번호 누락 신호를 확인합니다."
+    )
 
     if df.empty:
         st.info("DRM 로그 데이터가 없습니다.")
@@ -344,6 +418,9 @@ def render_drm_table(df: pd.DataFrame) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption(
+        "DRM filtered logs", "필터 결과에 표시된 DRM Mock 이벤트와 규칙 기반 점검결과입니다."
+    )
     st.dataframe(display_df[existing], width="stretch", hide_index=True)
 
     st.download_button(
@@ -355,7 +432,39 @@ def render_drm_table(df: pd.DataFrame) -> None:
 
 
 def render_review_tabs(dlp_df: pd.DataFrame, drm_df: pd.DataFrame) -> None:
-    st.markdown("## 3. 확인 필요 이벤트")
+    render_section_title(
+        "3. 확인 필요 이벤트",
+        "승인번호, 개인메일, USB 쓰기, DRM 해제, 조치 완료 이벤트를 탭으로 분리합니다.",
+    )
+    render_card_grid(
+        [
+            {
+                "title": "승인번호 누락",
+                "body": "반출 승인대장과 대조할 핵심 점검 신호입니다.",
+                "tone": "danger",
+                "meta": "Approval",
+            },
+            {
+                "title": "개인메일",
+                "body": "외부 수신자 중 개인메일 도메인을 분리해 확인합니다.",
+                "tone": "warning",
+                "meta": "Recipient",
+            },
+            {
+                "title": "USB 쓰기",
+                "body": "저장매체 발급·회수 이력과 함께 확인할 이벤트입니다.",
+                "tone": "warning",
+                "meta": "Media",
+            },
+            {
+                "title": "DRM 해제",
+                "body": "문서 보호 상태 변경과 승인번호를 함께 점검합니다.",
+                "tone": "danger",
+                "meta": "DRM",
+            },
+        ],
+        columns=4,
+    )
 
     dlp_display = add_dlp_display_columns(dlp_df)
     drm_display = add_drm_display_columns(drm_df)
@@ -373,12 +482,18 @@ def render_review_tabs(dlp_df: pd.DataFrame, drm_df: pd.DataFrame) -> None:
     with tab1:
         st.markdown("### 승인번호 누락 의심")
         dlp_target = (
-            dlp_display[dlp_display["점검결과"].isin(["승인번호 없는 외부전송", "보안등급 자료 승인 누락"])]
+            dlp_display[
+                dlp_display["점검결과"].isin(["승인번호 없는 외부전송", "보안등급 자료 승인 누락"])
+            ]
             if not dlp_display.empty and "점검결과" in dlp_display.columns
             else pd.DataFrame()
         )
         drm_target = (
-            drm_display[drm_display["점검결과"].isin(["승인번호 없는 DRM 해제", "보안등급 자료 DRM 해제 확인"])]
+            drm_display[
+                drm_display["점검결과"].isin(
+                    ["승인번호 없는 DRM 해제", "보안등급 자료 DRM 해제 확인"]
+                )
+            ]
             if not drm_display.empty and "점검결과" in drm_display.columns
             else pd.DataFrame()
         )
@@ -462,6 +577,7 @@ def render_dlp_brief(df: pd.DataFrame, empty_message: str) -> None:
         "rule_id",
     ]
     existing = [col for col in columns if col in df.columns]
+    render_table_caption("DLP review queue", "확인 필요 탭 조건에 해당하는 DLP 이벤트입니다.")
     st.dataframe(df[existing], width="stretch", hide_index=True)
 
 
@@ -486,11 +602,17 @@ def render_drm_brief(df: pd.DataFrame, empty_message: str) -> None:
         "rule_id",
     ]
     existing = [col for col in columns if col in df.columns]
+    render_table_caption("DRM review queue", "확인 필요 탭 조건에 해당하는 DRM 이벤트입니다.")
     st.dataframe(df[existing], width="stretch", hide_index=True)
 
 
-def render_approval_crosscheck(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, export_df: pd.DataFrame) -> None:
-    st.markdown("## 4. 자료반출 승인대장 대조")
+def render_approval_crosscheck(
+    dlp_df: pd.DataFrame, drm_df: pd.DataFrame, export_df: pd.DataFrame
+) -> None:
+    render_section_title(
+        "4. 자료반출 승인대장 대조",
+        "로그의 승인번호가 Mock 자료반출 승인대장에 존재하는지 확인합니다.",
+    )
 
     if export_df.empty:
         st.info("자료반출 승인대장이 없어 승인번호 대조를 수행할 수 없습니다.")
@@ -516,8 +638,16 @@ def render_approval_crosscheck(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, expor
             st.info("DLP 승인번호 대조 데이터가 없습니다.")
         else:
             dlp_check = dlp_display.copy()
-            dlp_check["승인대장존재"] = dlp_check["approval_id"].fillna("").astype(str).str.strip().apply(
-                lambda value: "있음" if value in approval_ids else ("없음" if value else "승인번호 없음")
+            dlp_check["승인대장존재"] = (
+                dlp_check["approval_id"]
+                .fillna("")
+                .astype(str)
+                .str.strip()
+                .apply(
+                    lambda value: (
+                        "있음" if value in approval_ids else ("없음" if value else "승인번호 없음")
+                    )
+                )
             )
             target = dlp_check[dlp_check["승인대장존재"] != "있음"]
             columns = [
@@ -532,7 +662,14 @@ def render_approval_crosscheck(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, expor
                 "승인대장존재",
                 "점검결과",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption(
+                "DLP approval cross-check", "승인번호가 없거나 승인대장에 없는 DLP 로그입니다."
+            )
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
     with col2:
         st.markdown("### DRM 승인번호 대조")
@@ -540,8 +677,16 @@ def render_approval_crosscheck(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, expor
             st.info("DRM 승인번호 대조 데이터가 없습니다.")
         else:
             drm_check = drm_display.copy()
-            drm_check["승인대장존재"] = drm_check["approval_id"].fillna("").astype(str).str.strip().apply(
-                lambda value: "있음" if value in approval_ids else ("없음" if value else "승인번호 없음")
+            drm_check["승인대장존재"] = (
+                drm_check["approval_id"]
+                .fillna("")
+                .astype(str)
+                .str.strip()
+                .apply(
+                    lambda value: (
+                        "있음" if value in approval_ids else ("없음" if value else "승인번호 없음")
+                    )
+                )
             )
             target = drm_check[drm_check["승인대장존재"] != "있음"]
             columns = [
@@ -555,11 +700,20 @@ def render_approval_crosscheck(dlp_df: pd.DataFrame, drm_df: pd.DataFrame, expor
                 "승인대장존재",
                 "점검결과",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption(
+                "DRM approval cross-check", "승인번호가 없거나 승인대장에 없는 DRM 로그입니다."
+            )
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
 
 def render_charts(dlp_df: pd.DataFrame, drm_df: pd.DataFrame) -> None:
-    st.markdown("## 5. 로그 집계")
+    render_section_title(
+        "5. 로그 집계", "행위와 점검결과 기준으로 DLP/DRM Mock 로그 분포를 확인합니다."
+    )
 
     dlp_display = add_dlp_display_columns(dlp_df)
     drm_display = add_drm_display_columns(drm_df)
@@ -606,7 +760,10 @@ def render_charts(dlp_df: pd.DataFrame, drm_df: pd.DataFrame) -> None:
 
 
 def render_rule_notes() -> None:
-    st.markdown("## 6. 탐지 규칙 요약")
+    render_section_title(
+        "6. 탐지 규칙 요약",
+        "규칙은 실제 솔루션 연동이 아니라 Mock 로그 검토 기준을 설명하기 위한 예시입니다.",
+    )
 
     st.markdown(
         """
@@ -647,6 +804,7 @@ def render_footer() -> None:
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_header()
 
     dlp_df = load_dlp_logs()
@@ -655,7 +813,9 @@ def main() -> None:
 
     render_metrics(dlp_df, drm_df, export_df)
 
-    st.markdown("## 2. 로그 상세 조회")
+    render_section_title(
+        "2. 로그 상세 조회", "DLP/DRM Mock 로그를 분리해서 필터링하고 다운로드할 수 있습니다."
+    )
 
     tab1, tab2 = st.tabs(["DLP Mock 로그", "DRM Mock 로그"])
 

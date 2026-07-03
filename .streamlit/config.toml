@@ -5,3 +5,6 @@ backgroundColor = "#F5F7FB"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#0B1220"
 font = "sans serif"
+
+[client]
+showSidebarNavigation = false

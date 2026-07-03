@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from html import escape
 from typing import Any
 
 from dtpoc.config import MOCK_DATA_WARNING
+
+_NAV_ITEMS = [
+    ("Home / 프로젝트 개요", "app.py", "포트폴리오 목적과 실행 범위"),
+    ("Security Ops Dashboard", "pages/1_dashboard.py", "운영 지표와 확인 필요 항목"),
+    ("저장매체 관리", "pages/2_media_inventory.py", "발급, 회수, 미회수 추적"),
+    ("자료반출 승인", "pages/3_export_approval.py", "신청, 승인번호, 사후점검"),
+    ("DLP/DRM 로그 점검", "pages/4_log_review.py", "Mock 로그 규칙 점검"),
+    ("월별 보안점검 보고", "pages/5_monthly_report.py", "Markdown 보고서 생성"),
+    ("노트북/보안매체 반출", "pages/6_laptop_export_check.py", "반출 전후 점검"),
+    ("통제·증빙 매트릭스", "pages/7_control_evidence_matrix.py", "점검항목과 증빙 연결"),
+]
 
 _TONE_CLASSES = {
     "neutral": "dtp-badge-neutral",
@@ -96,12 +108,45 @@ def _meta_html(meta: Sequence[str] | None) -> str:
     return f'<div class="dtp-page-meta">{badges}</div>'
 
 
+def _card_tone(tone: str | None) -> str:
+    if tone in {"neutral", "info", "success", "warning", "danger", "evidence", "report"}:
+        return tone
+    return "neutral"
+
+
 def format_label(value: object, mapping: Mapping[str, str] | None = None) -> str:
     """Return a display label from a mapping, falling back to the raw value."""
     text = "" if value is None else str(value)
     if not mapping:
         return text
     return mapping.get(text, text)
+
+
+def render_sidebar_nav() -> None:
+    """Render a Korean-first sidebar navigation for the multipage app."""
+    import streamlit as st
+
+    st.sidebar.markdown(
+        """
+        <div class="dtp-sidebar-brand">
+            <div class="dtp-sidebar-kicker">Portfolio Console</div>
+            <div class="dtp-sidebar-title">DTPOC</div>
+            <div class="dtp-sidebar-caption">Defense-Tech Protection Ops Center</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.sidebar.markdown("### 화면 이동")
+    for label, page, caption in _NAV_ITEMS:
+        try:
+            st.sidebar.page_link(page, label=label)
+        except Exception as exc:
+            if exc.__class__.__name__ != "StreamlitPageNotFoundError":
+                raise
+            st.sidebar.markdown(f"**{_html(label)}**")
+        st.sidebar.caption(caption)
+    st.sidebar.markdown("---")
+    st.sidebar.info("모든 화면은 실제 회사 데이터가 아닌 Mock CSV 기반 포트폴리오 시연입니다.")
 
 
 def render_mock_data_notice() -> None:
@@ -149,6 +194,87 @@ def render_page_header(
     )
 
 
+def render_card_grid(cards: Sequence[Mapping[str, object]], columns: int = 3) -> None:
+    """Render compact enterprise cards in Streamlit columns."""
+    import streamlit as st
+
+    if not cards:
+        return
+
+    columns = max(1, min(columns, 4))
+    for row_start in range(0, len(cards), columns):
+        row_cards = cards[row_start : row_start + columns]
+        st_columns = st.columns(len(row_cards))
+        for column, card in zip(st_columns, row_cards, strict=False):
+            tone = _card_tone(str(card.get("tone", "neutral")))
+            meta = card.get("meta")
+            meta_html = f'<div class="dtp-card-meta">{_html(meta)}</div>' if meta else ""
+            with column:
+                st.markdown(
+                    f"""
+                    <div class="dtp-feature-card {tone}">
+                        {meta_html}
+                        <div class="dtp-feature-title">{_html(card.get("title", ""))}</div>
+                        <div class="dtp-feature-body">{_html_lines(card.get("body", ""))}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+
+def render_workflow_steps(steps: Sequence[Mapping[str, object]], columns: int = 4) -> None:
+    """Render process steps without implying real production integration."""
+    import streamlit as st
+
+    if not steps:
+        return
+
+    columns = max(1, min(columns, 4))
+    for row_start in range(0, len(steps), columns):
+        row_steps = steps[row_start : row_start + columns]
+        st_columns = st.columns(len(row_steps))
+        for index, (column, step) in enumerate(
+            zip(st_columns, row_steps, strict=False),
+            start=row_start + 1,
+        ):
+            tone = _card_tone(str(step.get("tone", "neutral")))
+            with column:
+                st.markdown(
+                    f"""
+                    <div class="dtp-stage-card {tone}">
+                        <div class="dtp-stage-index">{index:02d}</div>
+                        <div class="dtp-stage-title">{_html(step.get("title", ""))}</div>
+                        <div class="dtp-stage-body">{_html_lines(step.get("body", ""))}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+
+def render_detail_grid(items: Sequence[tuple[str, object]], columns: int = 2) -> None:
+    """Render label/value detail rows as audit evidence cards."""
+    import streamlit as st
+
+    if not items:
+        return
+
+    columns = max(1, min(columns, 3))
+    for row_start in range(0, len(items), columns):
+        row_items = items[row_start : row_start + columns]
+        st_columns = st.columns(len(row_items))
+        for column, (label, value) in zip(st_columns, row_items, strict=False):
+            with column:
+                st.markdown(
+                    f"""
+                    <div class="dtp-detail-item">
+                        <div class="dtp-detail-label">{_html(label)}</div>
+                        <div class="dtp-detail-value">{_html_lines(value)}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+
 def render_section_title(
     title: str,
     description: str | None = None,
@@ -180,6 +306,16 @@ def render_table_caption(title: str, description: str | None = None) -> None:
     if description:
         body = f"{body}<br>{_html_lines(description)}"
     st.markdown(f'<div class="dtp-table-caption">{body}</div>', unsafe_allow_html=True)
+
+
+@contextmanager
+def filter_panel(title: str, description: str | None = None) -> Iterator[None]:
+    """Wrap page filters in a consistent native Streamlit bordered panel."""
+    import streamlit as st
+
+    render_section_title(title, description)
+    with st.container(border=True):
+        yield
 
 
 def render_kpi_card(

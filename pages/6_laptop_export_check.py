@@ -31,6 +31,7 @@ from dtpoc.domain.labels import (
 )
 from dtpoc.domain.rules import classify_laptop_export_check
 from dtpoc.ui.components import (
+    filter_panel,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
@@ -38,10 +39,12 @@ from dtpoc.ui.components import (
     render_page_header,
     render_risk_badge,
     render_section_title,
+    render_sidebar_nav,
     render_status_badge,
+    render_table_caption,
+    render_workflow_steps,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "노트북/보안매체 반출 점검"
 
@@ -64,16 +67,22 @@ def load_laptop_export_data() -> pd.DataFrame:
 
     for col in ["contains_sensitive_data", "drm_decryption_requested", "external_storage_history"]:
         if col in df.columns:
-            df[col] = df[col].astype(str).str.lower().map(
-                {
-                    "true": True,
-                    "false": False,
-                    "1": True,
-                    "0": False,
-                    "yes": True,
-                    "no": False,
-                }
-            ).fillna(False)
+            df[col] = (
+                df[col]
+                .astype(str)
+                .str.lower()
+                .map(
+                    {
+                        "true": True,
+                        "false": False,
+                        "1": True,
+                        "0": False,
+                        "yes": True,
+                        "no": False,
+                    }
+                )
+                .fillna(False)
+            )
 
     return df
 
@@ -89,16 +98,24 @@ def add_display_columns(df: pd.DataFrame) -> pd.DataFrame:
     output = df.copy()
 
     if "device_type" in output.columns:
-        output["장비종류명"] = output["device_type"].map(DEVICE_TYPE_LABELS).fillna(output["device_type"])
+        output["장비종류명"] = (
+            output["device_type"].map(DEVICE_TYPE_LABELS).fillna(output["device_type"])
+        )
 
     if "check_result" in output.columns:
-        output["점검결과명"] = output["check_result"].map(CHECK_RESULT_LABELS).fillna(output["check_result"])
+        output["점검결과명"] = (
+            output["check_result"].map(CHECK_RESULT_LABELS).fillna(output["check_result"])
+        )
 
     if "post_check_status" in output.columns:
-        output["사후점검명"] = output["post_check_status"].map(POST_CHECK_LABELS).fillna(output["post_check_status"])
+        output["사후점검명"] = (
+            output["post_check_status"].map(POST_CHECK_LABELS).fillna(output["post_check_status"])
+        )
 
     if "edr_status" in output.columns:
-        output["EDR상태명"] = output["edr_status"].map(EDR_STATUS_LABELS).fillna(output["edr_status"])
+        output["EDR상태명"] = (
+            output["edr_status"].map(EDR_STATUS_LABELS).fillna(output["edr_status"])
+        )
 
     if "risk_level" in output.columns:
         output["위험도명"] = output["risk_level"].map(RISK_LABELS).fillna(output["risk_level"])
@@ -113,6 +130,7 @@ def render_header() -> None:
         "노트북/보안매체 반출 점검",
         "반출 승인, 보안자료 포함 여부, DRM 해제 요청, 저장매체 이력, EDR 상태, 복귀점검을 함께 확인합니다.",
         icon="EXPORT CHECK",
+        meta=["Device export check", "EDR/DRM signals", "Return review"],
     )
     render_mock_data_notice()
 
@@ -122,6 +140,31 @@ def render_metrics(df: pd.DataFrame) -> None:
         "1. 반출 점검 현황 요약",
         "반출 전 승인과 반출 후 복귀점검을 하나의 점검 흐름으로 확인합니다.",
     )
+    render_workflow_steps(
+        [
+            {
+                "title": "반출 신청",
+                "body": "반출자, 장비, 목적, 복귀예정일을 확인합니다.",
+                "tone": "neutral",
+            },
+            {
+                "title": "보안상태 확인",
+                "body": "보안자료, DRM 해제 요청, EDR 상태를 점검합니다.",
+                "tone": "warning",
+            },
+            {
+                "title": "반출 판단",
+                "body": "반출 가능, 추가 검토, 반출 불가를 구분합니다.",
+                "tone": "success",
+            },
+            {
+                "title": "복귀점검",
+                "body": "실제 복귀일과 사후점검 상태를 증빙으로 남깁니다.",
+                "tone": "report",
+            },
+        ],
+        columns=4,
+    )
 
     if df.empty:
         st.info("mock_laptop_export.csv 파일이 없거나 비어 있습니다.")
@@ -130,18 +173,55 @@ def render_metrics(df: pd.DataFrame) -> None:
     display_df = add_display_columns(df)
 
     total = len(display_df)
-    allowed = int((display_df["check_result"] == "EXPORT_ALLOWED").sum()) if "check_result" in display_df.columns else 0
-    review = int((display_df["check_result"] == "ADDITIONAL_REVIEW").sum()) if "check_result" in display_df.columns else 0
-    denied = int((display_df["check_result"] == "EXPORT_DENIED").sum()) if "check_result" in display_df.columns else 0
-    post_required = int((display_df["check_result"] == "POST_CHECK_REQUIRED").sum()) if "check_result" in display_df.columns else 0
-    post_pending = int((display_df["post_check_status"] == "PENDING").sum()) if "post_check_status" in display_df.columns else 0
-    edr_warning = int(display_df["edr_status"].fillna("").isin(["WARNING", "ERROR"]).sum()) if "edr_status" in display_df.columns else 0
-    sensitive = int(display_df["contains_sensitive_data"].sum()) if "contains_sensitive_data" in display_df.columns else 0
-    drm_requested = int(display_df["drm_decryption_requested"].sum()) if "drm_decryption_requested" in display_df.columns else 0
+    allowed = (
+        int((display_df["check_result"] == "EXPORT_ALLOWED").sum())
+        if "check_result" in display_df.columns
+        else 0
+    )
+    review = (
+        int((display_df["check_result"] == "ADDITIONAL_REVIEW").sum())
+        if "check_result" in display_df.columns
+        else 0
+    )
+    denied = (
+        int((display_df["check_result"] == "EXPORT_DENIED").sum())
+        if "check_result" in display_df.columns
+        else 0
+    )
+    post_required = (
+        int((display_df["check_result"] == "POST_CHECK_REQUIRED").sum())
+        if "check_result" in display_df.columns
+        else 0
+    )
+    post_pending = (
+        int((display_df["post_check_status"] == "PENDING").sum())
+        if "post_check_status" in display_df.columns
+        else 0
+    )
+    edr_warning = (
+        int(display_df["edr_status"].fillna("").isin(["WARNING", "ERROR"]).sum())
+        if "edr_status" in display_df.columns
+        else 0
+    )
+    sensitive = (
+        int(display_df["contains_sensitive_data"].sum())
+        if "contains_sensitive_data" in display_df.columns
+        else 0
+    )
+    drm_requested = (
+        int(display_df["drm_decryption_requested"].sum())
+        if "drm_decryption_requested" in display_df.columns
+        else 0
+    )
 
     render_kpi_grid(
         [
-            {"label": "전체 점검", "value": total, "helper": "Mock export checks", "tone": "neutral"},
+            {
+                "label": "전체 점검",
+                "value": total,
+                "helper": "Mock export checks",
+                "tone": "neutral",
+            },
             {"label": "반출 가능", "value": allowed, "helper": "승인 가능 상태", "tone": "success"},
             {
                 "label": "추가 검토",
@@ -149,7 +229,12 @@ def render_metrics(df: pd.DataFrame) -> None:
                 "helper": "보안자료/DRM/EDR 확인",
                 "tone": "warning" if review else "success",
             },
-            {"label": "반출 불가", "value": denied, "helper": "정책상 제한", "tone": "danger" if denied else "success"},
+            {
+                "label": "반출 불가",
+                "value": denied,
+                "helper": "정책상 제한",
+                "tone": "danger" if denied else "success",
+            },
             {
                 "label": "복귀점검 필요",
                 "value": post_required,
@@ -162,8 +247,18 @@ def render_metrics(df: pd.DataFrame) -> None:
                 "helper": "증빙 추적 필요",
                 "tone": "warning" if post_pending else "success",
             },
-            {"label": "EDR 경고/오류", "value": edr_warning, "helper": "반출 전 보안상태 확인", "tone": "danger" if edr_warning else "success"},
-            {"label": "DRM 해제 요청", "value": drm_requested, "helper": "승인 이력 대조 대상", "tone": "warning" if drm_requested else "success"},
+            {
+                "label": "EDR 경고/오류",
+                "value": edr_warning,
+                "helper": "반출 전 보안상태 확인",
+                "tone": "danger" if edr_warning else "success",
+            },
+            {
+                "label": "DRM 해제 요청",
+                "value": drm_requested,
+                "helper": "승인 이력 대조 대상",
+                "tone": "warning" if drm_requested else "success",
+            },
         ]
     )
     render_info_panel(
@@ -184,50 +279,73 @@ def render_metrics(df: pd.DataFrame) -> None:
 
 
 def render_filters(df: pd.DataFrame) -> pd.DataFrame:
-    render_section_title("2. 필터", "장비종류, 점검결과, 사후점검, 부서, 키워드로 점검대장을 좁혀봅니다.")
-
     if df.empty:
         return df
 
-    col1, col2, col3 = st.columns(3)
+    with filter_panel(
+        "2. 필터", "장비종류, 점검결과, 사후점검, 부서, 키워드로 점검대장을 좁혀봅니다."
+    ):
+        col1, col2, col3 = st.columns(3)
 
-    with col1:
-        device_options = sorted(df["device_type"].dropna().astype(str).unique().tolist()) if "device_type" in df.columns else []
-        selected_devices = st.multiselect(
-            "장비종류",
-            options=device_options,
-            default=device_options,
-            format_func=lambda value: DEVICE_TYPE_LABELS.get(value, value),
+        with col1:
+            device_options = (
+                sorted(df["device_type"].dropna().astype(str).unique().tolist())
+                if "device_type" in df.columns
+                else []
+            )
+            selected_devices = st.multiselect(
+                "장비종류",
+                options=device_options,
+                default=device_options,
+                format_func=lambda value: DEVICE_TYPE_LABELS.get(value, value),
+            )
+
+        with col2:
+            result_options = (
+                sorted(df["check_result"].dropna().astype(str).unique().tolist())
+                if "check_result" in df.columns
+                else []
+            )
+            selected_results = st.multiselect(
+                "점검결과",
+                options=result_options,
+                default=result_options,
+                format_func=lambda value: CHECK_RESULT_LABELS.get(value, value),
+            )
+
+        with col3:
+            post_options = (
+                sorted(df["post_check_status"].dropna().astype(str).unique().tolist())
+                if "post_check_status" in df.columns
+                else []
+            )
+            selected_posts = st.multiselect(
+                "사후점검",
+                options=post_options,
+                default=post_options,
+                format_func=lambda value: POST_CHECK_LABELS.get(value, value),
+            )
+
+        department_options = sorted(
+            [
+                v
+                for v in df.get("department_name", pd.Series(dtype=str))
+                .dropna()
+                .astype(str)
+                .unique()
+                .tolist()
+                if v.strip()
+            ]
+        )
+        selected_departments = st.multiselect(
+            "부서",
+            options=department_options,
+            default=department_options,
         )
 
-    with col2:
-        result_options = sorted(df["check_result"].dropna().astype(str).unique().tolist()) if "check_result" in df.columns else []
-        selected_results = st.multiselect(
-            "점검결과",
-            options=result_options,
-            default=result_options,
-            format_func=lambda value: CHECK_RESULT_LABELS.get(value, value),
+        keyword = st.text_input(
+            "검색어", placeholder="점검번호, 사용자, 장비번호, 반출목적, 승인자 검색"
         )
-
-    with col3:
-        post_options = sorted(df["post_check_status"].dropna().astype(str).unique().tolist()) if "post_check_status" in df.columns else []
-        selected_posts = st.multiselect(
-            "사후점검",
-            options=post_options,
-            default=post_options,
-            format_func=lambda value: POST_CHECK_LABELS.get(value, value),
-        )
-
-    department_options = sorted(
-        [v for v in df.get("department_name", pd.Series(dtype=str)).dropna().astype(str).unique().tolist() if v.strip()]
-    )
-    selected_departments = st.multiselect(
-        "부서",
-        options=department_options,
-        default=department_options,
-    )
-
-    keyword = st.text_input("검색어", placeholder="점검번호, 사용자, 장비번호, 반출목적, 승인자 검색")
 
     filtered = df.copy()
 
@@ -259,9 +377,13 @@ def render_filters(df: pd.DataFrame) -> pd.DataFrame:
         ]
         existing_cols = [col for col in search_columns if col in filtered.columns]
         if existing_cols:
-            mask = filtered[existing_cols].astype(str).apply(
-                lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
-                axis=1,
+            mask = (
+                filtered[existing_cols]
+                .astype(str)
+                .apply(
+                    lambda row: row.str.lower().str.contains(keyword_lower, na=False).any(),
+                    axis=1,
+                )
             )
             filtered = filtered[mask]
 
@@ -314,6 +436,9 @@ def render_check_table(df: pd.DataFrame) -> None:
     ]
     existing = [col for col in columns if col in display_df.columns]
 
+    render_table_caption(
+        "Laptop and secure media export ledger", "필터 결과 기준 반출 전후 점검대장입니다."
+    )
     st.dataframe(
         display_df[existing],
         width="stretch",
@@ -329,7 +454,9 @@ def render_check_table(df: pd.DataFrame) -> None:
 
 
 def render_review_sections(df: pd.DataFrame) -> None:
-    render_section_title("4. 확인 필요 반출 점검", "추가 검토, 복귀점검, EDR, DRM, 반출 불가 항목을 탭으로 나눕니다.")
+    render_section_title(
+        "4. 확인 필요 반출 점검", "추가 검토, 복귀점검, EDR, DRM, 반출 불가 항목을 탭으로 나눕니다."
+    )
 
     if df.empty:
         st.info("반출 점검 데이터가 없습니다.")
@@ -348,11 +475,17 @@ def render_review_sections(df: pd.DataFrame) -> None:
     )
 
     with tab1:
-        target = display_df[display_df["확인결과"].isin(["추가 검토", "보안자료/DRM 추가검토", "보안자료 및 저장매체 이력 확인"])]
+        target = display_df[
+            display_df["확인결과"].isin(
+                ["추가 검토", "보안자료/DRM 추가검토", "보안자료 및 저장매체 이력 확인"]
+            )
+        ]
         render_small_table(target, "추가 검토 대상이 없습니다.")
 
     with tab2:
-        target = display_df[display_df["확인결과"].isin(["복귀점검 필요", "사후점검 대기", "복귀예정일 초과"])]
+        target = display_df[
+            display_df["확인결과"].isin(["복귀점검 필요", "사후점검 대기", "복귀예정일 초과"])
+        ]
         render_small_table(target, "복귀점검 필요 대상이 없습니다.")
 
     with tab3:
@@ -360,11 +493,19 @@ def render_review_sections(df: pd.DataFrame) -> None:
         render_small_table(target, "EDR 상태 확인 대상이 없습니다.")
 
     with tab4:
-        target = display_df[display_df["drm_decryption_requested"] == True] if "drm_decryption_requested" in display_df.columns else pd.DataFrame()
+        target = (
+            display_df[display_df["drm_decryption_requested"]]
+            if "drm_decryption_requested" in display_df.columns
+            else pd.DataFrame()
+        )
         render_small_table(target, "DRM 해제 요청 건이 없습니다.")
 
     with tab5:
-        target = display_df[display_df["check_result"].fillna("") == "EXPORT_DENIED"] if "check_result" in display_df.columns else pd.DataFrame()
+        target = (
+            display_df[display_df["check_result"].fillna("") == "EXPORT_DENIED"]
+            if "check_result" in display_df.columns
+            else pd.DataFrame()
+        )
         render_small_table(target, "반출 불가 건이 없습니다.")
 
 
@@ -394,11 +535,16 @@ def render_small_table(df: pd.DataFrame, empty_message: str) -> None:
         "notes",
     ]
     existing = [col for col in columns if col in df.columns]
+    render_table_caption(
+        "Export check review queue", "선택한 확인 필요 조건에 해당하는 반출 점검 건입니다."
+    )
     st.dataframe(df[existing], width="stretch", hide_index=True)
 
 
 def render_charts(df: pd.DataFrame) -> None:
-    render_section_title("5. 반출 점검 집계", "장비종류, 점검결과, EDR 상태, 확인결과 기준으로 현황을 봅니다.")
+    render_section_title(
+        "5. 반출 점검 집계", "장비종류, 점검결과, EDR 상태, 확인결과 기준으로 현황을 봅니다."
+    )
 
     if df.empty:
         st.info("집계할 반출 점검 데이터가 없습니다.")
@@ -440,11 +586,12 @@ def render_charts(df: pd.DataFrame) -> None:
 
 
 def render_mock_form() -> None:
-    render_section_title("6. 신규 반출 점검 Mock", "실제 CSV를 수정하지 않는 화면 시연용 입력폼입니다.")
+    render_section_title(
+        "6. 신규 반출 점검 Mock", "실제 CSV를 수정하지 않는 화면 시연용 입력폼입니다."
+    )
 
     st.caption(
-        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. "
-        "입력값은 화면에서만 확인합니다."
+        "이 입력폼은 실제 CSV 파일을 수정하지 않는 시연용입니다. 입력값은 화면에서만 확인합니다."
     )
 
     with st.form("mock_laptop_export_form"):
@@ -481,7 +628,13 @@ def render_mock_form() -> None:
         submitted = st.form_submit_button("반출 점검 등록 시연")
 
     if submitted:
-        result = "ADDITIONAL_REVIEW" if contains_sensitive_data or drm_decryption_requested or edr_status in {"WARNING", "ERROR"} else "EXPORT_ALLOWED"
+        result = (
+            "ADDITIONAL_REVIEW"
+            if contains_sensitive_data
+            or drm_decryption_requested
+            or edr_status in {"WARNING", "ERROR"}
+            else "EXPORT_ALLOWED"
+        )
         st.success("Mock 반출 점검 입력값이 생성되었습니다. 실제 파일에는 저장하지 않았습니다.")
         st.json(
             {
@@ -529,6 +682,7 @@ def render_footer() -> None:
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_header()
 
     df = load_laptop_export_data()

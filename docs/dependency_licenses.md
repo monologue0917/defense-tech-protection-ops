@@ -1,6 +1,6 @@
 # Dependency Licenses
 
-Generated at: 2026-07-03 20:45:31
+Generated at: 2026-07-03 22:00:14
 
 Scope: current Python validation environment for this Streamlit portfolio.
 
@@ -109,3 +109,4 @@ Scope: current Python validation environment for this Streamlit portfolio.
 | virtualenv                  | 21.5.1      | MIT                                                     | https://github.com/pypa/virtualenv                                   | Virtual Python Environment builder                                                                                                                                          |
 | watchdog                    | 6.0.0       | Apache Software License                                 | https://github.com/gorakhargosh/watchdog                             | Filesystem events monitoring                                                                                                                                                |
 | webcolors                   | 25.10.0     | BSD License                                             | https://webcolors.readthedocs.io                                     | A library for working with the color formats defined by HTML and CSS.                                                                                                       |
+| websocket-client            | 1.9.0       | Apache Software License                                 | https://github.com/websocket-client/websocket-client.git             | WebSocket client for Python with low level API options                                                                                                                      |

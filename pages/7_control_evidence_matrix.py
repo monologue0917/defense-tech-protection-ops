@@ -21,16 +21,20 @@ from dtpoc.domain.metrics import (
 )
 from dtpoc.domain.rules import classify_control_status
 from dtpoc.ui.components import (
+    filter_panel,
+    render_detail_grid,
+    render_evidence_panel,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
     render_page_header,
     render_risk_badge,
     render_section_title,
+    render_sidebar_nav,
     render_status_badge,
+    render_table_caption,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "Control Evidence Matrix / 통제·증빙 매트릭스"
 
@@ -106,12 +110,12 @@ def add_display_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     output = df.copy()
     output["status_code"] = output.apply(classify_control_status, axis=1)
-    output["status_label"] = output["status_code"].map(CONTROL_STATUS_LABELS).fillna(
-        output["status_code"]
+    output["status_label"] = (
+        output["status_code"].map(CONTROL_STATUS_LABELS).fillna(output["status_code"])
     )
     if "risk_level" in output.columns:
-        output["risk_label"] = output["risk_level"].map(EVIDENCE_RISK_LABELS).fillna(
-            output["risk_level"]
+        output["risk_label"] = (
+            output["risk_level"].map(EVIDENCE_RISK_LABELS).fillna(output["risk_level"])
         )
     return output
 
@@ -120,19 +124,24 @@ def filter_matrix(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
 
-    render_section_title("1. 필터", "통제영역, 상태, 위험도, 관련 화면, 키워드로 증빙 매핑을 좁혀봅니다.")
+    with filter_panel(
+        "1. 필터", "통제영역, 상태, 위험도, 관련 화면, 키워드로 증빙 매핑을 좁혀봅니다."
+    ):
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            area = st.selectbox("통제영역", ["전체", *sorted(df["control_area"].dropna().unique())])
+        with col2:
+            status = st.selectbox(
+                "현재 상태", ["전체", *sorted(df["current_status"].dropna().unique())]
+            )
+        with col3:
+            risk = st.selectbox("위험도", ["전체", *sorted(df["risk_level"].dropna().unique())])
+        with col4:
+            related_page = st.selectbox(
+                "관련 화면", ["전체", *sorted(df["related_page"].dropna().unique())]
+            )
 
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        area = st.selectbox("통제영역", ["전체", *sorted(df["control_area"].dropna().unique())])
-    with col2:
-        status = st.selectbox("현재 상태", ["전체", *sorted(df["current_status"].dropna().unique())])
-    with col3:
-        risk = st.selectbox("위험도", ["전체", *sorted(df["risk_level"].dropna().unique())])
-    with col4:
-        related_page = st.selectbox("관련 화면", ["전체", *sorted(df["related_page"].dropna().unique())])
-
-    keyword = st.text_input("키워드 검색", placeholder="예: 승인번호, DLP, Destiny ECM, SBOM")
+        keyword = st.text_input("키워드 검색", placeholder="예: 승인번호, DLP, Destiny ECM, SBOM")
 
     filtered = df.copy()
     if area != "전체":
@@ -142,7 +151,9 @@ def filter_matrix(df: pd.DataFrame) -> pd.DataFrame:
     if risk != "전체":
         filtered = filtered[filtered["risk_level"] == risk]
     if related_page != "전체":
-        filtered = filtered[filtered["related_page"].astype(str).str.contains(related_page, na=False)]
+        filtered = filtered[
+            filtered["related_page"].astype(str).str.contains(related_page, na=False)
+        ]
     if keyword:
         search_columns = [
             "control_id",
@@ -176,16 +187,36 @@ def render_metrics(df: pd.DataFrame) -> None:
 
     render_kpi_grid(
         [
-            {"label": "전체 통제항목", "value": safe_count(df), "helper": "Evidence rows", "tone": "neutral"},
-            {"label": "반영 완료", "value": status_counts.get("COVERED", 0), "helper": "현재 화면/데이터로 설명 가능", "tone": "success"},
-            {"label": "개념 반영", "value": status_counts.get("CONCEPT_COVERED", 0), "helper": "직접 설치 없이 개념으로 표현", "tone": "neutral"},
+            {
+                "label": "전체 통제항목",
+                "value": safe_count(df),
+                "helper": "Evidence rows",
+                "tone": "neutral",
+            },
+            {
+                "label": "반영 완료",
+                "value": status_counts.get("COVERED", 0),
+                "helper": "현재 화면/데이터로 설명 가능",
+                "tone": "success",
+            },
+            {
+                "label": "개념 반영",
+                "value": status_counts.get("CONCEPT_COVERED", 0),
+                "helper": "직접 설치 없이 개념으로 표현",
+                "tone": "neutral",
+            },
             {
                 "label": "확인 필요",
                 "value": status_counts.get("REVIEW_REQUIRED", 0),
                 "helper": "조치 또는 설명 보강 대상",
                 "tone": "warning" if status_counts.get("REVIEW_REQUIRED", 0) else "success",
             },
-            {"label": "향후 확장", "value": status_counts.get("FUTURE_EXTENSION", 0), "helper": "포트폴리오 후속 아이디어", "tone": "warning"},
+            {
+                "label": "향후 확장",
+                "value": status_counts.get("FUTURE_EXTENSION", 0),
+                "helper": "포트폴리오 후속 아이디어",
+                "tone": "warning",
+            },
             {
                 "label": "High/Critical",
                 "value": high_or_critical,
@@ -202,7 +233,10 @@ def render_metrics(df: pd.DataFrame) -> None:
 
 
 def render_main_table(df: pd.DataFrame) -> None:
-    render_section_title("3. Control Evidence Matrix", "점검항목과 증빙 데이터, 관련 화면, 위험도, 조치 필요사항을 함께 봅니다.")
+    render_section_title(
+        "3. Control Evidence Matrix",
+        "점검항목과 증빙 데이터, 관련 화면, 위험도, 조치 필요사항을 함께 봅니다.",
+    )
 
     if df.empty:
         st.info("조건에 맞는 통제·증빙 매핑 항목이 없습니다.")
@@ -225,11 +259,17 @@ def render_main_table(df: pd.DataFrame) -> None:
         ),
         unsafe_allow_html=True,
     )
+    render_table_caption(
+        "Evidence matrix",
+        "통제항목, Mock 증빙 출처, 관련 화면, 현재 상태, 위험도, 조치 필요사항을 한 표에서 확인합니다.",
+    )
     st.dataframe(display[table_columns], width="stretch", hide_index=True)
 
 
 def render_detail_panel(df: pd.DataFrame) -> None:
-    render_section_title("4. 증빙 상세 패널")
+    render_section_title(
+        "4. 증빙 상세 패널", "선택한 통제항목의 목적, 증빙, 위험도, 조치사항을 요약합니다."
+    )
 
     if df.empty:
         st.info("상세로 확인할 통제항목이 없습니다.")
@@ -239,22 +279,29 @@ def render_detail_panel(df: pd.DataFrame) -> None:
     selected_id = st.selectbox("상세 확인 control_id", control_ids)
     row = df[df["control_id"].astype(str) == selected_id].iloc[0]
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown(f"**통제영역:** {row.get('control_area', '')}")
-        st.markdown(f"**점검항목:** {row.get('control_item', '')}")
-        st.markdown(f"**통제목표:** {row.get('control_objective', '')}")
-        st.markdown(f"**증빙 출처:** {row.get('evidence_source', '')}")
-        st.markdown(f"**관련 화면:** {row.get('related_page', '')}")
-    with col2:
-        status_code = classify_control_status(row)
-        status_label = CONTROL_STATUS_LABELS.get(status_code, status_code)
-        risk_label = EVIDENCE_RISK_LABELS.get(str(row.get("risk_level", "")), row.get("risk_level", ""))
-        st.markdown(f"**현재 상태:** {status_label} ({status_code})")
-        st.markdown(f"**위험도:** {risk_label} ({row.get('risk_level', '')})")
-        st.markdown(f"**조치 필요사항:** {row.get('action_needed', '')}")
-        st.markdown(f"**담당 역할:** {row.get('owner_role', '')}")
-        st.markdown(f"**점검 주기:** {row.get('review_cycle', '')}")
+    status_code = classify_control_status(row)
+    status_label = CONTROL_STATUS_LABELS.get(status_code, status_code)
+    risk_code = str(row.get("risk_level", ""))
+    risk_label = EVIDENCE_RISK_LABELS.get(risk_code, risk_code)
+    st.markdown(
+        f"{render_status_badge(status_code)} {render_risk_badge(risk_code)}",
+        unsafe_allow_html=True,
+    )
+    render_detail_grid(
+        [
+            ("통제영역", row.get("control_area", "")),
+            ("점검항목", row.get("control_item", "")),
+            ("통제목표", row.get("control_objective", "")),
+            ("증빙 출처", row.get("evidence_source", "")),
+            ("관련 화면", row.get("related_page", "")),
+            ("현재 상태", f"{status_label} ({status_code})"),
+            ("위험도", f"{risk_label} ({risk_code})"),
+            ("조치 필요사항", row.get("action_needed", "")),
+            ("담당 역할", row.get("owner_role", "")),
+            ("점검 주기", row.get("review_cycle", "")),
+        ],
+        columns=2,
+    )
 
     with st.expander("구현 범위와 참고사항", expanded=True):
         st.markdown(f"**실무 참조:** {row.get('real_world_reference', '')}")
@@ -275,9 +322,19 @@ def render_summaries(df: pd.DataFrame) -> None:
         .size()
         .reset_index(name="count")
     )
+    render_table_caption(
+        "통제영역 x 상태 요약",
+        "통제영역별로 반영 완료, 개념 반영, 확인 필요, 향후 확장을 분리합니다.",
+    )
     st.dataframe(summary, width="stretch", hide_index=True)
 
-    render_section_title("6. Mock 데이터 소스 매핑")
+    render_section_title(
+        "6. Mock 데이터 소스 매핑", "각 Mock CSV가 어떤 점검 증빙 역할을 하는지 정리합니다."
+    )
+    render_table_caption(
+        "Mock evidence sources",
+        "실제 내부 시스템이 아니라 포트폴리오 설명용 Mock 데이터 출처입니다.",
+    )
     st.dataframe(pd.DataFrame(DATA_SOURCE_MAPPING), width="stretch", hide_index=True)
 
 
@@ -305,24 +362,24 @@ def render_download(df: pd.DataFrame) -> None:
 
 def render_interview_block() -> None:
     render_section_title("9. 면접 설명 포인트")
-    st.markdown(
-        """
-        > 이 페이지는 방산기술보호 점검항목을 Mock 증빙 데이터, 관련 화면, 현재 상태,
-        > 조치 필요사항으로 연결해 실태조사/감사 대응형 보안운영 관점을 보여주기 위한 화면입니다.
-        >
-        > 실제 상용 보안도구나 내부 시스템을 설치하거나 복제한 것이 아니라, 저장매체,
-        > 자료반출, DLP/DRM 로그, 월별 보고, 품질 게이트 증빙이 어떻게 이어지는지
-        > 설명 가능한 형태로 정리했습니다.
-        """
+    render_evidence_panel(
+        "면접 설명용 핵심 문장",
+        "방산기술보호 점검항목을 Mock 증빙 데이터, 관련 화면, 현재 상태, 조치 필요사항으로 연결해 "
+        "실태조사/감사 대응형 보안운영 관점을 보여주는 화면입니다. 실제 상용 보안도구나 내부 시스템을 "
+        "설치하거나 복제한 것이 아니라, 저장매체, 자료반출, DLP/DRM 로그, 월별 보고, 품질 게이트 증빙이 "
+        "어떻게 이어지는지 설명 가능한 형태로 정리했습니다.",
     )
 
 
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_page_header(
         "통제·증빙 매트릭스",
         "방산기술보호 점검항목과 Mock 증빙 데이터 연결",
+        icon="EVIDENCE",
+        meta=["Audit evidence", "Concept-only references", "Mock CSV"],
     )
     render_mock_data_notice()
 

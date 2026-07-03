@@ -157,6 +157,36 @@ def inject_global_css() -> None:
             text-decoration: none;
         }}
 
+        .dtp-sidebar-brand {{
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: var(--dtp-radius);
+            background: rgba(255, 255, 255, 0.07);
+            padding: 0.9rem 0.95rem;
+            margin-bottom: 1rem;
+        }}
+
+        .dtp-sidebar-kicker {{
+            color: #93B4FF;
+            font-size: 0.68rem;
+            font-weight: 850;
+            text-transform: uppercase;
+            margin-bottom: 0.24rem;
+        }}
+
+        .dtp-sidebar-title {{
+            color: #FFFFFF;
+            font-size: 1.15rem;
+            font-weight: 900;
+            line-height: 1.2;
+        }}
+
+        .dtp-sidebar-caption {{
+            color: #AAB8CF;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            margin-top: 0.22rem;
+        }}
+
         .dtp-page-header {{
             position: relative;
             overflow: hidden;
@@ -313,6 +343,98 @@ def inject_global_css() -> None:
             font-size: 0.8rem;
             line-height: 1.5;
             margin: -0.15rem 0 0.55rem;
+        }}
+
+        .dtp-feature-card,
+        .dtp-stage-card,
+        .dtp-detail-item {{
+            height: 100%;
+            background: var(--dtp-surface);
+            border: 1px solid var(--dtp-border);
+            border-top: 3px solid var(--dtp-blue);
+            border-radius: var(--dtp-radius);
+            box-shadow: var(--dtp-shadow-soft);
+            padding: 0.88rem 0.95rem;
+            margin-bottom: 0.55rem;
+        }}
+
+        .dtp-feature-card.success,
+        .dtp-stage-card.success {{
+            border-top-color: var(--dtp-green);
+        }}
+
+        .dtp-feature-card.warning,
+        .dtp-stage-card.warning {{
+            border-top-color: var(--dtp-amber);
+            background: linear-gradient(180deg, rgba(183, 121, 31, 0.055), rgba(255, 255, 255, 0) 52%);
+        }}
+
+        .dtp-feature-card.danger,
+        .dtp-stage-card.danger {{
+            border-top-color: var(--dtp-red);
+            background: linear-gradient(180deg, rgba(194, 65, 58, 0.052), rgba(255, 255, 255, 0) 52%);
+        }}
+
+        .dtp-feature-card.evidence,
+        .dtp-feature-card.report,
+        .dtp-stage-card.evidence,
+        .dtp-stage-card.report {{
+            border-top-color: #D69E2E;
+            background: var(--dtp-surface-warm);
+        }}
+
+        .dtp-card-meta,
+        .dtp-stage-index,
+        .dtp-detail-label {{
+            color: var(--dtp-muted);
+            font-size: 0.7rem;
+            font-weight: 850;
+            text-transform: uppercase;
+            margin-bottom: 0.34rem;
+        }}
+
+        .dtp-feature-title,
+        .dtp-stage-title {{
+            color: var(--dtp-text);
+            font-size: 0.95rem;
+            font-weight: 850;
+            line-height: 1.35;
+            margin-bottom: 0.28rem;
+        }}
+
+        .dtp-feature-body,
+        .dtp-stage-body,
+        .dtp-detail-value {{
+            color: var(--dtp-muted);
+            font-size: 0.82rem;
+            line-height: 1.55;
+        }}
+
+        .dtp-stage-card {{
+            position: relative;
+            min-height: 128px;
+        }}
+
+        .dtp-stage-index {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2rem;
+            height: 1.35rem;
+            border-radius: var(--dtp-radius-sm);
+            color: #2452B8;
+            background: var(--dtp-blue-soft);
+            border: 1px solid #C9D8FF;
+        }}
+
+        .dtp-detail-item {{
+            border-top: 1px solid var(--dtp-border);
+            padding: 0.78rem 0.85rem;
+        }}
+
+        .dtp-detail-value {{
+            color: var(--dtp-text);
+            font-weight: 680;
         }}
 
         .dtp-kpi-card {{
@@ -634,6 +756,13 @@ def inject_global_css() -> None:
             border: 1px solid var(--dtp-border);
             border-radius: var(--dtp-radius);
             padding: 0.9rem 1rem;
+            box-shadow: var(--dtp-shadow-soft);
+        }}
+
+        div[data-testid="stVerticalBlockBorderWrapper"] {{
+            border-color: var(--dtp-border);
+            border-radius: var(--dtp-radius);
+            background: rgba(255, 255, 255, 0.78);
             box-shadow: var(--dtp-shadow-soft);
         }}
 

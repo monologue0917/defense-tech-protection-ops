@@ -22,7 +22,12 @@ import pandas as pd
 import streamlit as st
 
 from dtpoc.config import APP_TITLE
-from dtpoc.data.loader import load_dlp_logs, load_drm_logs, load_export_requests, load_media_inventory
+from dtpoc.data.loader import (
+    load_dlp_logs,
+    load_drm_logs,
+    load_export_requests,
+    load_media_inventory,
+)
 from dtpoc.domain.labels import (
     DLP_REVIEW_LABELS,
     DRM_REVIEW_LABELS,
@@ -37,15 +42,18 @@ from dtpoc.domain.rules import (
     classify_media_status,
 )
 from dtpoc.ui.components import (
+    filter_panel,
     render_info_panel,
     render_kpi_grid,
     render_mock_data_notice,
     render_page_footer_note,
     render_page_header,
+    render_report_panel,
     render_section_title,
+    render_sidebar_nav,
+    render_table_caption,
 )
 from dtpoc.ui.styles import inject_global_css
-
 
 PAGE_TITLE = "월별 보안점검 보고서"
 count = safe_count
@@ -141,6 +149,7 @@ def render_header() -> None:
         "월별 보안점검 보고서",
         "저장매체, 자료반출, DLP/DRM Mock 로그를 월별로 집계하고 Markdown 보고서로 정리합니다.",
         icon="REPORT",
+        meta=["Monthly report", "Markdown export", "Audit-ready summary"],
     )
     render_mock_data_notice()
 
@@ -151,15 +160,16 @@ def render_month_selector(
     dlp_df: pd.DataFrame,
     drm_df: pd.DataFrame,
 ) -> str:
-    render_section_title("1. 보고 월 선택", "Mock 데이터에 포함된 날짜 기준으로 보고 월을 선택합니다.")
-
     months = get_months(media_df, export_df, dlp_df, drm_df)
 
     if not months:
         st.info("월 정보를 찾을 수 없어 기본값 2026-07을 사용합니다.")
         return "2026-07"
 
-    return st.selectbox("보고 월", options=months, index=len(months) - 1)
+    with filter_panel(
+        "1. 보고 월 선택", "Mock 데이터에 포함된 날짜 기준으로 보고 월을 선택합니다."
+    ):
+        return st.selectbox("보고 월", options=months, index=len(months) - 1)
 
 
 def render_metrics(
@@ -211,28 +221,48 @@ def render_metrics(
     media_action = metrics["issued_media"] + metrics["overdue_media"]
     render_kpi_grid(
         [
-            {"label": "저장매체 전체", "value": metrics["total_media"], "helper": "보고 월 기준", "tone": "neutral"},
+            {
+                "label": "저장매체 전체",
+                "value": metrics["total_media"],
+                "helper": "보고 월 기준",
+                "tone": "neutral",
+            },
             {
                 "label": "미회수/초과",
                 "value": media_action,
                 "helper": "발급 중 + 회수예정일 초과",
                 "tone": "danger" if metrics["overdue_media"] else "warning",
             },
-            {"label": "자료반출 신청", "value": metrics["total_exports"], "helper": "Mock export requests", "tone": "neutral"},
+            {
+                "label": "자료반출 신청",
+                "value": metrics["total_exports"],
+                "helper": "Mock export requests",
+                "tone": "neutral",
+            },
             {
                 "label": "사후점검 대기",
                 "value": metrics["post_pending"],
                 "helper": "반출 이후 추적 대상",
                 "tone": "warning" if metrics["post_pending"] else "success",
             },
-            {"label": "DLP 이벤트", "value": metrics["total_dlp"], "helper": "Mock DLP logs", "tone": "neutral"},
+            {
+                "label": "DLP 이벤트",
+                "value": metrics["total_dlp"],
+                "helper": "Mock DLP logs",
+                "tone": "neutral",
+            },
             {
                 "label": "DLP 확인필요",
                 "value": metrics["dlp_review_required"],
                 "helper": "점검결과 정상 외",
                 "tone": "danger" if metrics["dlp_review_required"] else "success",
             },
-            {"label": "DRM 이벤트", "value": metrics["total_drm"], "helper": "Mock DRM logs", "tone": "neutral"},
+            {
+                "label": "DRM 이벤트",
+                "value": metrics["total_drm"],
+                "helper": "Mock DRM logs",
+                "tone": "neutral",
+            },
             {
                 "label": "DRM 확인필요",
                 "value": metrics["drm_review_required"],
@@ -256,7 +286,9 @@ def render_report_sections(
     dlp_df: pd.DataFrame,
     drm_df: pd.DataFrame,
 ) -> None:
-    render_section_title("3. 보고서 세부 표", "월별 보고서에 들어갈 확인 필요 항목을 업무 영역별로 분리합니다.")
+    render_section_title(
+        "3. 보고서 세부 표", "월별 보고서에 들어갈 확인 필요 항목을 업무 영역별로 분리합니다."
+    )
 
     tab1, tab2, tab3, tab4 = st.tabs(
         [
@@ -287,7 +319,14 @@ def render_report_sections(
                 "점검결과",
                 "notes",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption(
+                "Media report items", "보고 월 기준 미회수, 초과, 분실신고 저장매체입니다."
+            )
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
     with tab2:
         st.markdown("### 자료반출 확인 필요")
@@ -309,7 +348,12 @@ def render_report_sections(
                 "점검결과",
                 "notes",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption("Export report items", "보고 월 기준 확인 필요 자료반출입니다.")
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
     with tab3:
         st.markdown("### DLP 확인 필요")
@@ -333,7 +377,14 @@ def render_report_sections(
                 "점검결과",
                 "rule_id",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption(
+                "DLP report items", "보고 월 기준 확인 필요 DLP Mock 이벤트입니다."
+            )
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
     with tab4:
         st.markdown("### DRM 확인 필요")
@@ -356,7 +407,14 @@ def render_report_sections(
                 "점검결과",
                 "rule_id",
             ]
-            st.dataframe(target[[c for c in columns if c in target.columns]], width="stretch", hide_index=True)
+            render_table_caption(
+                "DRM report items", "보고 월 기준 확인 필요 DRM Mock 이벤트입니다."
+            )
+            st.dataframe(
+                target[[c for c in columns if c in target.columns]],
+                width="stretch",
+                hide_index=True,
+            )
 
 
 def render_department_summary(
@@ -383,8 +441,7 @@ def render_department_summary(
 
     combined = pd.concat(rows, ignore_index=True)
     summary = (
-        combined
-        .groupby(["department_name", "source"])
+        combined.groupby(["department_name", "source"])
         .size()
         .reset_index(name="count")
         .pivot_table(
@@ -397,6 +454,9 @@ def render_department_summary(
         .reset_index()
     )
 
+    render_table_caption(
+        "Department monthly summary", "자료반출, DLP, DRM 이벤트를 부서 기준으로 요약합니다."
+    )
     st.dataframe(summary, width="stretch", hide_index=True)
     return summary
 
@@ -417,13 +477,31 @@ def generate_markdown_report(
     drm_df: pd.DataFrame,
     department_summary: pd.DataFrame,
 ) -> str:
-    media_target = media_df[
-        media_df.get("media_status", pd.Series(dtype=str)).fillna("").isin(["ISSUED", "OVERDUE", "LOST_REPORTED"])
-    ] if not media_df.empty else pd.DataFrame()
+    media_target = (
+        media_df[
+            media_df.get("media_status", pd.Series(dtype=str))
+            .fillna("")
+            .isin(["ISSUED", "OVERDUE", "LOST_REPORTED"])
+        ]
+        if not media_df.empty
+        else pd.DataFrame()
+    )
 
-    export_target = export_df[export_df["점검결과"] != "정상"] if not export_df.empty and "점검결과" in export_df.columns else pd.DataFrame()
-    dlp_target = dlp_df[dlp_df["점검결과"] != "정상"] if not dlp_df.empty and "점검결과" in dlp_df.columns else pd.DataFrame()
-    drm_target = drm_df[drm_df["점검결과"] != "정상"] if not drm_df.empty and "점검결과" in drm_df.columns else pd.DataFrame()
+    export_target = (
+        export_df[export_df["점검결과"] != "정상"]
+        if not export_df.empty and "점검결과" in export_df.columns
+        else pd.DataFrame()
+    )
+    dlp_target = (
+        dlp_df[dlp_df["점검결과"] != "정상"]
+        if not dlp_df.empty and "점검결과" in dlp_df.columns
+        else pd.DataFrame()
+    )
+    drm_target = (
+        drm_df[drm_df["점검결과"] != "정상"]
+        if not drm_df.empty and "점검결과" in drm_df.columns
+        else pd.DataFrame()
+    )
 
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -516,7 +594,9 @@ def render_report_download(
     drm_df: pd.DataFrame,
     department_summary: pd.DataFrame,
 ) -> None:
-    render_section_title("5. Markdown 보고서 생성", "면접 시연에서 바로 다운로드해 보여줄 수 있는 Mock 보고서입니다.")
+    render_section_title(
+        "5. Markdown 보고서 생성", "면접 시연에서 바로 다운로드해 보여줄 수 있는 Mock 보고서입니다."
+    )
 
     report = generate_markdown_report(
         report_month=report_month,
@@ -528,10 +608,9 @@ def render_report_download(
         department_summary=department_summary,
     )
 
-    render_info_panel(
+    render_report_panel(
         "보고서 산출물",
         "아래 미리보기와 다운로드는 모두 Mock 데이터 기반입니다. 실제 회사 내부정보나 실제 보안로그를 포함하지 않습니다.",
-        tone="warning",
     )
 
     with st.expander("보고서 미리보기", expanded=False):
@@ -554,6 +633,7 @@ def render_footer() -> None:
 def main() -> None:
     configure_page()
     inject_global_css()
+    render_sidebar_nav()
     render_header()
 
     media_df = load_media_inventory()

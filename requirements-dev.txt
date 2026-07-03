@@ -7,3 +7,4 @@ pip-audit
 detect-secrets
 pip-licenses
 cyclonedx-bom
+websocket-client
